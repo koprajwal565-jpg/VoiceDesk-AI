@@ -5,7 +5,7 @@ VoiceDesk AI is a multi-tenant virtual receptionist platform for clinics, hospit
 ## Current project status
 Phases 1–5.1 provide the project foundation, authentication, tenant-scoped business APIs, responsive UI, and verified local stabilization. Phase 6 currently provides a persisted, provider-independent voice-session foundation with deterministic mock conversation and a text-based browser experience. It is not real-time voice or production-ready. External SMTP delivery, provider integrations, telephony, backup retention/encryption, centralized monitoring, and production deployment remain unverified.
 
-Phases 7–12 are incomplete. Phase 7 now has optional self-hosted LocalAI adapter scaffolding; mocks remain the default, no LocalAI instance/model is configured or running, and no provider calls or customer-data processing were performed. Phases 8–12 remain unimplemented. Their sequence and blockers are recorded in `PROJECT_PROGRESS.md`.
+Phases 7–12 are not implemented. Their execution sequence and blockers are recorded in `PROJECT_PROGRESS.md`. Selecting external AI, telephony, or payment vendors requires a documented cost/data-handling review and explicit configuration; provider calls, real calls, payments, and deployment remain disabled.
 
 ## Phase 6: Voice receptionist foundation (mock)
 
@@ -53,10 +53,6 @@ Configuration examples (root `.env.example`):
 - LocalAI documents OpenAI-compatible chat, audio transcription (including Whisper-family backends), TTS endpoints, CPU images, and Windows Docker/WSL2-compatible container deployment. Model images/weights can be large and initial model installation requires network access. No optional LocalAI service was added to Compose; starting it or downloading weights is a separate, explicit operator action.
 - Multilingual STT and TTS capabilities vary by the installed model/backend; validate representative English and Indian-language utterances (including code-switching) with synthetic/test audio before considering real data. Local inference does not by itself establish privacy: protect the host, API key, network, traces, and model storage, and confirm the runtime does not retain or export inputs under the chosen settings.
 - Public references consulted (2026-11-05): [LocalAI project](https://localai.io/), [container deployment](https://localai.io/docs/installation/containers/), [text generation API](https://localai.io/docs/features/text-generation/), [audio transcription](https://localai.io/docs/features/audio-to-text/), and [text-to-audio](https://localai.io/docs/features/text-to-audio/). Licensing and capabilities should be rechecked when choosing concrete models.
-
-Latest project-wide local verification (2026-11-05): backend **47 passed**, including PostgreSQL integration using only `voicedesk_test` at `20261105_03`; `py -3.12 -m pip check` and Python syntax validation passed. Frontend **12 tests across 6 files**, lint, HTTPS-configured production build, and Compose validation passed. PostgreSQL, Redis, and Mailpit were healthy; backend `/health` and `/health/ready` returned HTTP 200. Browser layout checks at desktop, tablet, and mobile widths found no horizontal overflow after a small decorative-layout fix; tablet and mobile screenshots were inspected. No authenticated browser CRUD flow was run. See `PROJECT_PROGRESS.md` for audit fixes and verification detail.
-
-The read-only security review reported no confirmed vulnerabilities. This was not penetration testing or a production security certification. Adapter unit tests stub HTTP transport and do not call LocalAI.
 
 Phases 8–12 remain unimplemented: browser audio, telephony, verified cancellation/rescheduling and escalation, subscriptions/billing, database-backed analytics, comprehensive E2E testing, and production readiness. Telephony remains mock-only and billing is not implemented; no phone numbers, payments, or live calls are configured.
 
@@ -135,12 +131,9 @@ Docker Desktop installation, WSL enablement, firmware virtualization, and any re
    npm ci
    npm test
    npm run lint
-   $env:VITE_API_BASE_URL = "https://your-api.example.com"
    npm run build
    npm run dev
    ```
-
-   Production builds require `VITE_API_BASE_URL` to be an HTTPS URL. Set it to the deployed HTTPS API origin for production; for local build-only verification, a placeholder such as `https://localhost:8000` passes validation but does not make the local HTTP backend serve HTTPS.
 5. Open `http://localhost:5173`; API docs are at `http://localhost:8000/docs`, and local reset emails at `http://localhost:8025`.
 
 To run the backend suite, use `python -m pytest -q` from `backend`. To stop local services, run `docker compose down`; `docker compose down -v` also deletes the local PostgreSQL data volume.
