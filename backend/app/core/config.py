@@ -1,4 +1,5 @@
 from functools import cached_property
+import json
 from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
@@ -51,6 +52,40 @@ class Settings(BaseSettings):
     voice_provider_timeout_seconds: int = Field(default=20, ge=1, le=120)
     voice_provider_retries: int = Field(default=1, ge=0, le=2)
     voice_audio_max_bytes: int = Field(default=10_000_000, ge=1024, le=25_000_000)
+    usage_plan_limits_json: str = Field(
+        default='{"free":{"ai_requests":100,"receptionist_sessions":100,"tokens":100000,"audio_seconds":600,"stt_seconds":600,"tts_seconds":600},"starter":{"ai_requests":1000,"receptionist_sessions":1000,"tokens":1000000,"audio_seconds":6000,"stt_seconds":6000,"tts_seconds":6000},"professional":{"ai_requests":5000,"receptionist_sessions":5000,"tokens":5000000,"audio_seconds":30000,"stt_seconds":30000,"tts_seconds":30000},"business":{"ai_requests":20000,"receptionist_sessions":20000,"tokens":20000000,"audio_seconds":120000,"stt_seconds":120000,"tts_seconds":120000}}',
+        validation_alias='USAGE_PLAN_LIMITS_JSON',
+        repr=False,
+    )
+
+    @cached_property
+    def usage_plan_limits(self) -> dict[str, dict[str, int]]:
+        try:
+            value = json.loads(self.usage_plan_limits_json)
+        except json.JSONDecodeError as exc:
+            raise ValueError('USAGE_PLAN_LIMITS_JSON must contain valid JSON') from exc
+        required_plans = {'free', 'starter', 'professional', 'business'}
+        required_limits = {'ai_requests', 'receptionist_sessions', 'tokens', 'audio_seconds', 'stt_seconds', 'tts_seconds'}
+        if not isinstance(value, dict) or set(value) != required_plans:
+            raise ValueError('USAGE_PLAN_LIMITS_JSON must define free, starter, professional and business')
+        normalized: dict[str, dict[str, int]] = {}
+        for plan, limits in value.items():
+            if not isinstance(limits, dict) or not required_limits.issubset(set(limits)):
+                missing = required_limits - set(limits)
+                if missing == {'receptionist_sessions'}:
+                    limits = dict(limits)
+                    limits['receptionist_sessions'] = {
+                        'free': 100,
+                        'starter': 1000,
+                        'professional': 5000,
+                        'business': 20000,
+                    }[plan]
+                else:
+                    raise ValueError('Each usage plan must define all usage limits')
+            if any(not isinstance(amount, int) or isinstance(amount, bool) or amount < 0 for amount in limits.values()):
+                raise ValueError('Usage limits must be non-negative integers')
+            normalized[plan] = limits
+        return normalized
 
     @field_validator('jwt_algorithm')
     @classmethod

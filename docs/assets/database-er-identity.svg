@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="display:block;width:100%;height:auto;max-width:100%" viewBox="0 0 1280 1430" preserveAspectRatio="xMidYMin meet" role="img" aria-labelledby="title desc">
+  <title id="title">VoiceDesk AI database ER diagram: identity and business data</title>
+  <desc id="desc">The users, businesses, refresh sessions, password reset tokens, receptionist settings, customers, and FAQs tables with their SQLAlchemy columns, keys, and foreign-key relationships.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#668196"/>
+    </marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#173047}
+      .title{font-size:30px;font-weight:700}
+      .subtitle{font-size:16px;fill:#52697d}
+      .section{font-size:16px;font-weight:700;letter-spacing:1px;fill:#52697d}
+      .table-title{font-size:19px;font-weight:700;fill:#fff}
+      .field{font-size:15px;fill:#29465b}
+      .note{font-size:14px;fill:#52697d}
+      .card{fill:#fff;stroke:#c6d4de;stroke-width:2}
+      .header{fill:#24576d}
+      .edge{fill:none;stroke:#668196;stroke-width:2.2;marker-end:url(#arrow)}
+      .rail{fill:none;stroke:#9aabba;stroke-width:1.8}
+      .label{font-size:13px;font-weight:600;fill:#52697d}
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1280" height="1430" rx="22" fill="#f5f8fa"/>
+  <text class="title" x="48" y="52">VoiceDesk AI | Identity &amp; business data</text>
+  <text class="subtitle" x="48" y="82">SQLAlchemy entities, columns, key fields, and direct foreign-key relationships</text>
+  <text class="section" x="70" y="122">IDENTITY</text>
+  <text class="section" x="690" y="122">BUSINESS WORKSPACE</text>
+
+  <path class="rail" d="M50 250 V900"/>
+  <path class="rail" d="M70 250 H50"/>
+  <path class="edge" d="M50 600 H70"/>
+  <path class="edge" d="M50 900 H70"/>
+  <path class="rail" d="M1230 420 V1250"/>
+  <path class="rail" d="M1190 420 H1230"/>
+  <path class="edge" d="M1230 645 H1190"/>
+  <path class="edge" d="M1230 940 H1190"/>
+  <path class="edge" d="M1230 1230 H1190"/>
+
+  <g transform="translate(70 150)">
+    <rect class="card" width="500" height="250" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">USERS</text>
+    <text class="field" x="22" y="78">id UUID · PK</text>
+    <text class="field" x="22" y="105">email VARCHAR(320) · UNIQUE · indexed</text>
+    <text class="field" x="22" y="132">full_name VARCHAR(160)</text>
+    <text class="field" x="22" y="159">password_hash VARCHAR(255)</text>
+    <text class="field" x="22" y="186">is_active BOOLEAN</text>
+    <text class="field" x="22" y="213">created_at TIMESTAMP WITH TIME ZONE</text>
+  </g>
+
+  <g transform="translate(690 150)">
+    <rect class="card" width="500" height="355" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">BUSINESSES</text>
+    <text class="field" x="22" y="78">id UUID · PK</text>
+    <text class="field" x="22" y="104">owner_user_id UUID · FK → users.id · UNIQUE</text>
+    <text class="field" x="22" y="130">name VARCHAR(160)</text>
+    <text class="field" x="22" y="156">slug VARCHAR(180) · UNIQUE</text>
+    <text class="field" x="22" y="182">industry VARCHAR(80)</text>
+    <text class="field" x="22" y="208">description TEXT · NULL</text>
+    <text class="field" x="22" y="234">contact_phone VARCHAR(40) · NULL</text>
+    <text class="field" x="22" y="260">contact_email VARCHAR(320) · NULL</text>
+    <text class="field" x="22" y="286">address TEXT · NULL</text>
+    <text class="field" x="22" y="312">timezone VARCHAR(80); working_hours JSON</text>
+    <text class="field" x="22" y="338">created_at TIMESTAMP WITH TIME ZONE</text>
+  </g>
+
+  <path class="edge" d="M570 275 H690"/>
+  <text class="label" x="580" y="264">owner_user_id · one owner</text>
+
+  <g transform="translate(70 500)">
+    <rect class="card" width="500" height="205" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">REFRESH_SESSIONS</text>
+    <text class="field" x="22" y="78">id VARCHAR(36) · PK</text>
+    <text class="field" x="22" y="105">user_id UUID · FK → users.id · indexed</text>
+    <text class="field" x="22" y="132">expires_at TIMESTAMP WITH TIME ZONE</text>
+    <text class="field" x="22" y="159">revoked_at TIMESTAMP WITH TIME ZONE · NULL</text>
+    <text class="field" x="22" y="186">created_at TIMESTAMP WITH TIME ZONE</text>
+  </g>
+
+  <g transform="translate(690 545)">
+    <rect class="card" width="500" height="255" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">RECEPTIONIST_SETTINGS</text>
+    <text class="field" x="22" y="78">id UUID · PK</text>
+    <text class="field" x="22" y="105">business_id UUID · FK → businesses.id · UNIQUE</text>
+    <text class="field" x="22" y="132">name VARCHAR(100)</text>
+    <text class="field" x="22" y="159">greeting_message VARCHAR(1000)</text>
+    <text class="field" x="22" y="186">language VARCHAR(80); tone VARCHAR(80)</text>
+    <text class="field" x="22" y="213">instructions TEXT; is_available BOOLEAN</text>
+    <text class="field" x="22" y="240">updated_at TIMESTAMP WITH TIME ZONE</text>
+  </g>
+
+  <g transform="translate(70 800)">
+    <rect class="card" width="500" height="230" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">PASSWORD_RESET_TOKENS</text>
+    <text class="field" x="22" y="78">id VARCHAR(36) · PK</text>
+    <text class="field" x="22" y="105">user_id UUID · FK → users.id · indexed</text>
+    <text class="field" x="22" y="132">token_hash VARCHAR(64) · UNIQUE · indexed</text>
+    <text class="field" x="22" y="159">expires_at TIMESTAMP WITH TIME ZONE</text>
+    <text class="field" x="22" y="186">used_at TIMESTAMP WITH TIME ZONE · NULL</text>
+    <text class="field" x="22" y="213">created_at TIMESTAMP WITH TIME ZONE</text>
+  </g>
+
+  <g transform="translate(690 835)">
+    <rect class="card" width="500" height="260" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">CUSTOMERS</text>
+    <text class="field" x="22" y="78">id UUID · PK</text>
+    <text class="field" x="22" y="105">business_id UUID · FK → businesses.id · indexed</text>
+    <text class="field" x="22" y="132">name VARCHAR(160)</text>
+    <text class="field" x="22" y="159">phone VARCHAR(40) · NULL; email VARCHAR(320) · NULL</text>
+    <text class="field" x="22" y="186">notes TEXT · NULL</text>
+    <text class="field" x="22" y="213">created_at; updated_at TIMESTAMP WITH TIME ZONE</text>
+    <text class="field" x="22" y="240">UNIQUE(id, business_id)</text>
+  </g>
+
+  <g transform="translate(690 1140)">
+    <rect class="card" width="500" height="205" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">FAQS</text>
+    <text class="field" x="22" y="78">id UUID · PK</text>
+    <text class="field" x="22" y="105">business_id UUID · FK → businesses.id · indexed</text>
+    <text class="field" x="22" y="132">question VARCHAR(500); answer TEXT</text>
+    <text class="field" x="22" y="159">created_at; updated_at TIMESTAMP WITH TIME ZONE</text>
+  </g>
+
+  <text class="note" x="70" y="1390">Business-owned records use business_id. Optional fields are marked NULL; PK and FK labels identify primary and foreign keys.</text>
+</svg>

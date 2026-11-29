@@ -1,38 +1,57 @@
 # VoiceDesk AI Database Schema
 
-Production persistence uses PostgreSQL through SQLAlchemy. Alembic migrations are in `backend/migrations/versions`; tests use an isolated in-memory SQLite database.
+PostgreSQL is the application database, managed with SQLAlchemy and Alembic. Automated tests may use isolated SQLite databases; the PostgreSQL integration test is restricted to the explicitly configured `voicedesk_test` database.
 
 ## Implemented tables
 
-### `users`
-UUID primary key, unique email, full name, Argon2 password hash, active flag, and creation timestamp. Each user owns one initial business workspace.
+| Table | Purpose and important constraints |
+|---|---|
+| `users` | Account email (unique), full name, Argon2 password hash, active flag, and creation timestamp |
+| `businesses` | One initial workspace per owner (`owner_user_id` unique), unique slug, profile, timezone, and JSON operating hours |
+| `refresh_sessions` | Server-tracked refresh-token ID, user, expiry, revocation, and creation timestamps |
+| `password_reset_tokens` | User, unique SHA-256 token digest, expiry, use timestamp; raw reset token is not stored |
+| `receptionist_settings` | One-to-one business configuration: name, greeting, language, tone, instructions, availability |
+| `customers` | Business-owned name and optional contact/notes fields |
+| `appointments` | Business, customer, service, timezone-aware interval, status, and optional notes |
+| `appointment_audit_events` | Identity-verified cancellation/rescheduling action, actor, idempotency key, operation details, and timestamp |
+| `faqs` | Business-owned question and answer |
+| `voice_sessions` | Business, optional customer association, status, summary, workflow state, and start/end timestamps |
+| `voice_messages` | Session/business, role, content, and creation timestamp; mock conversation transcript |
+| `handoff_staff` | Business-scoped staff recipients for human follow-up |
+| `handoff_requests` | Tenant-scoped human handoff subject, reason, priority, status, session/customer association, and assignment |
+| `handoff_history` | Append-only handoff status, assignment, and priority events |
+| `in_app_notifications` | Tenant-scoped handoff notifications and read state |
+| `voice_usage_events` | Tenant/session-scoped provider operation units for chat, transcription, and synthesis |
 
-### `businesses`
-UUID primary key, unique owner FK to `users`, unique slug, name, industry, description, contact phone/email, address, IANA timezone, JSON working-hours map, and timestamps.
+## Relationships and ownership
 
-### `refresh_sessions`
-Database-tracked refresh-token `jti`, user FK, expiration, revocation timestamp, and creation time. Refresh rotation revokes the previous session.
+- `users` owns at most one `businesses` row; a business owns its settings, customers, appointments, FAQs, and voice sessions.
+- A customer may have appointments and may be associated with voice sessions.
+- A voice session owns its messages. Messages are constrained to the same business as their session using a composite `(session_id, business_id)` foreign key.
+- Appointments reference customers with a composite `(customer_id, business_id)` foreign key, preventing a cross-business customer association. Appointment end must be after start and status is constrained to the supported set.
+- Appointment operation audit events belong to the same business and appointment and use a business-scoped unique idempotency key.
+- Handoff requests, staff, histories, and notifications are all business-scoped; API checks also validate customer, voice-session, and staff ownership before linking records.
+- Refresh sessions and password-reset tokens belong to users.
+- Business ownership is determined by the authenticated account in API/service logic. Do not treat opaque IDs as authorization.
 
-### `password_reset_tokens`
-User FK, SHA-256 token digest, expiry, use timestamp, and creation time. Raw reset tokens are not stored.
+The optional voice-session-to-customer FK uses `ON DELETE SET NULL`; the database FK alone does not encode customer/business equality. Application code must validate that association against the authenticated business.
 
-### `receptionist_settings`
-One-to-one business FK, receptionist name, greeting, language, tone, instructions, availability flag, and update timestamp. Settings are initialized with defaults on first read.
+## Operational behavior
 
-### `customers`
-UUID primary key, business FK, name, optional phone/email/notes, and timestamps. Business ID is indexed.
+Appointments are checked for overlapping active intervals by business; writes serialize using a PostgreSQL row lock on the business record. This application-level strategy is not a database exclusion constraint.
 
-### `appointments`
-UUID primary key, business FK, customer FK, service label, timezone-aware start/end timestamps, status, optional notes, and timestamps. A composite `(customer_id, business_id)` foreign key prevents cross-tenant customer references. Check constraints enforce positive intervals and supported statuses.
+Deleting a business cascades to its dependent workspace data. Customer deletion is restricted while appointment history exists; a voice-session customer reference is nullable on customer deletion. Do not use database resets or destructive migrations on user data.
 
-### `faqs`
-UUID primary key, business FK, question, answer, and timestamps. Business ID is indexed.
+## ER diagram
 
-## Tenant isolation and relationships
-- Every business-owned row includes `business_id`.
-- Management endpoints obtain the business from the authenticated user and apply that business ID in reads and writes. IDs belonging to another tenant are returned as `404`.
-- Deleting a business cascades to its dependent settings and records. Appointments restrict customer deletion while appointment history exists.
-- Appointment overlap checks serialize writes using a PostgreSQL row lock on the business record, then check active appointments before commit.
+See the Mermaid ER diagram in [`assets/diagrams.md`](assets/diagrams.md), which includes all current model entities and ownership relationships.
 
-## Planned, not yet implemented
-Business-member invitations/roles, service catalog, calls/transcripts, leads, uploaded documents, integrations, and audit logs remain future schema work.
+For readable browser rendering, the ER diagram is split into two responsive views. Business and Customer are repeated in the operations view for context:
+
+![Identity and business data ER diagram](assets/database-er-identity.svg)
+
+![Appointments and mock sessions ER diagram](assets/database-er-operations.svg)
+
+## Not present in the schema
+
+There are no business-member/invitation roles, service catalog, uploaded documents, external integration records, or telephony calls. `voice_sessions` and `voice_messages` are persisted transcripts; they are not evidence of real phone calls. Usage plan limits and billing are not yet enforced.

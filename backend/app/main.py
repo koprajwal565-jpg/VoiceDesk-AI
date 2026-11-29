@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 app = FastAPI(
     title='VoiceDesk AI API',
     version='0.1.0',
-    description='Multi-tenant AI voice receptionist backend foundation for VoiceDesk AI.',
+    description='Multi-tenant business workspace API with a persisted text-only mock receptionist.',
     docs_url='/docs',
     redoc_url='/redoc',
 )

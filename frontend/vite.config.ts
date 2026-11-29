@@ -39,6 +39,7 @@ export default defineConfig(({ command, mode }) => {
       clearMocks: true,
       restoreMocks: true,
       testTimeout: 15000,
+      exclude: ['e2e/**', 'node_modules/**'],
     },
   }
 })

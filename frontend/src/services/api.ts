@@ -7,7 +7,7 @@ import type {
   FAQ,
   ReceptionistSettings,
 } from '../types/business'
-import type { VoiceSession, VoiceSessionHistoryItem, VoiceTurn } from '../types/voice'
+import type { VoiceAudioTurn, VoiceSession, VoiceSessionHistoryItem, VoiceTurn } from '../types/voice'
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
 let accessToken: string | null = null
@@ -160,6 +160,54 @@ export const authApi = {
 }
 
 export const businessApi = {
+  getUsage: () => request<{
+    plan: 'free' | 'starter' | 'professional' | 'business'
+    period_start: string; period_end: string
+    usage: Record<'ai_requests' | 'receptionist_sessions' | 'tokens' | 'audio_seconds' | 'stt_seconds' | 'tts_seconds', number>
+    limits: Record<'ai_requests' | 'receptionist_sessions' | 'tokens' | 'audio_seconds' | 'stt_seconds' | 'tts_seconds', number>
+    remaining: Record<'ai_requests' | 'receptionist_sessions' | 'tokens' | 'audio_seconds' | 'stt_seconds' | 'tts_seconds', number>
+  }>('/api/v1/usage/current'),
+  getUsageHistory: () => request<Array<{
+    id: string; provider: string; operation: string; input_units: number; output_units: number; created_at: string
+  }>>('/api/v1/usage/history'),
+  listHandoffs: (status = '') =>
+    request<Array<{
+      id: string; session_id: string | null; customer_id: string | null; assigned_staff_id: string | null
+      status: 'pending' | 'assigned' | 'in_progress' | 'resolved' | 'rejected' | 'closed'
+      priority: 'low' | 'normal' | 'high' | 'urgent'; subject: string; reason: string
+      created_at: string; updated_at: string; customer_name: string | null
+      customer_phone: string | null; customer_email: string | null
+      assigned_staff_name: string | null; context_messages: Array<{ role: string; content: string; created_at: string }>
+    }>>(`/api/v1/handoffs${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  createStaff: (values: { name: string; email: string; role: string }) =>
+    request<{ id: string; name: string; email: string; role: string; is_active: boolean }>('/api/v1/handoffs/staff', {
+      method: 'POST', body: JSON.stringify(values),
+    }),
+  listHandoffStaff: () =>
+    request<Array<{ id: string; name: string; email: string; role: string; is_active: boolean }>>('/api/v1/handoffs/staff'),
+  updateHandoff: (id: string, values: {
+    status?: 'pending' | 'assigned' | 'in_progress' | 'resolved' | 'rejected' | 'closed'
+    priority?: 'low' | 'normal' | 'high' | 'urgent'
+    assigned_staff_id?: string | null
+  }) => request<unknown>(`/api/v1/handoffs/${id}`, { method: 'PATCH', body: JSON.stringify(values) }),
+  listHandoffHistory: (id: string) =>
+    request<Array<{ id: string; event_type: string; actor_user_id: string | null; details: Record<string, unknown>; created_at: string }>>(`/api/v1/handoffs/${id}/history`),
+  listHandoffNotifications: () =>
+    request<Array<{ id: string; handoff_request_id: string | null; title: string; body: string; read_at: string | null; created_at: string }>>('/api/v1/handoffs/notifications'),
+  markHandoffNotificationRead: (id: string) =>
+    request<unknown>(`/api/v1/handoffs/notifications/${id}/read`, { method: 'PATCH' }),
+  getAnalyticsSummary: () => request<{
+    total_customers: number
+    total_appointments: number
+    upcoming_appointments: number
+    completed_appointments: number
+    cancelled_appointments: number
+    receptionist_sessions: number
+    human_handoffs: number
+    unresolved_handoffs: number
+    usage_input_units: number
+    usage_output_units: number
+  }>('/api/v1/analytics/summary'),
   getProfile: () => request<BusinessProfile>('/api/v1/business'),
   updateProfile: (values: Partial<Omit<BusinessProfile, 'id'>>) =>
     request<BusinessProfile>('/api/v1/business', { method: 'PUT', body: JSON.stringify(values) }),
@@ -215,8 +263,18 @@ export const businessApi = {
     status: AppointmentStatus
     notes: string | null
   }) => request<Appointment>(`/api/v1/appointments/${id}`, { method: 'PUT', body: JSON.stringify(values) }),
-  cancelAppointment: (id: string) =>
-    request<Appointment>(`/api/v1/appointments/${id}/cancel`, { method: 'POST' }),
+  cancelAppointment: (id: string, values: { customer_id: string; customer_phone: string; confirmation: true; idempotency_key: string }) =>
+    request<Appointment>(`/api/v1/appointments/${id}/cancel`, { method: 'POST', body: JSON.stringify(values) }),
+  rescheduleAppointment: (id: string, values: {
+    customer_id: string
+    customer_phone: string
+    confirmation: true
+    idempotency_key: string
+    starts_at: string
+    ends_at: string
+  }) => request<Appointment>(`/api/v1/appointments/${id}/reschedule`, { method: 'POST', body: JSON.stringify(values) }),
+  listAppointmentAudit: (id: string) =>
+    request<Array<{ id: string; action: string; details: Record<string, string>; created_at: string }>>(`/api/v1/appointments/${id}/audit`),
   deleteAppointment: (id: string) => request<void>(`/api/v1/appointments/${id}`, { method: 'DELETE' }),
   listFaqs: (q = '') =>
     request<FAQ[]>(`/api/v1/knowledge/faqs${q ? `?q=${encodeURIComponent(q)}` : ''}`),
@@ -236,6 +294,14 @@ export const voiceApi = {
       method: 'POST',
       body: JSON.stringify({ content }),
     }),
+  sendAudio: (id: string, audio: Blob) => {
+    const form = new FormData()
+    form.append('audio', audio, 'voice.webm')
+    return request<VoiceAudioTurn>(`/api/v1/voice/sessions/${id}/audio`, {
+      method: 'POST',
+      body: form,
+    })
+  },
   endSession: (id: string) =>
     request<VoiceSession>(`/api/v1/voice/sessions/${id}/end`, { method: 'POST' }),
   listSessions: (limit = 30) =>

@@ -32,3 +32,10 @@ export type VoiceTurn = {
   assistant_message: VoiceMessage
   human_handoff: boolean
 }
+
+export type VoiceAudioTurn = VoiceTurn & {
+  transcript: string
+  audio_base64: string | null
+  audio_content_type: string | null
+  speech_available: boolean
+}

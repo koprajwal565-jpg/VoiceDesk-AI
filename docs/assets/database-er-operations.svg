@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%" style="display:block;width:100%;height:auto;max-width:100%" viewBox="0 0 1280 1330" preserveAspectRatio="xMidYMin meet" role="img" aria-labelledby="title desc">
+  <title id="title">VoiceDesk AI database ER diagram: appointments and mock sessions</title>
+  <desc id="desc">The businesses, customers, appointments, voice sessions, and voice messages tables with their SQLAlchemy columns, key fields, composite foreign keys, and relationships.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#668196"/>
+    </marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#173047}
+      .title{font-size:30px;font-weight:700}
+      .subtitle{font-size:16px;fill:#52697d}
+      .section{font-size:16px;font-weight:700;letter-spacing:1px;fill:#52697d}
+      .table-title{font-size:19px;font-weight:700;fill:#fff}
+      .field{font-size:15px;fill:#29465b}
+      .note{font-size:14px;fill:#52697d}
+      .card{fill:#fff;stroke:#c6d4de;stroke-width:2}
+      .header{fill:#24576d}
+      .edge{fill:none;stroke:#668196;stroke-width:2.2;marker-end:url(#arrow)}
+      .rail{fill:none;stroke:#9aabba;stroke-width:1.8}
+      .label{font-size:13px;font-weight:600;fill:#52697d}
+    </style>
+  </defs>
+  <rect x="0" y="0" width="1280" height="1330" rx="22" fill="#f5f8fa"/>
+  <text class="title" x="48" y="52">VoiceDesk AI | Appointments &amp; mock sessions</text>
+  <text class="subtitle" x="48" y="82">SQLAlchemy entities, columns, tenant keys, and session relationships</text>
+  <text class="section" x="70" y="122">BUSINESS CONTEXT</text>
+  <text class="section" x="690" y="122">CUSTOMER &amp; SESSION RECORDS</text>
+
+  <path class="rail" d="M1230 460 V700"/>
+  <path class="edge" d="M570 460 H1230 V700 H1190"/>
+
+  <path class="edge" d="M1020 430 V540"/>
+  <text class="label" x="1030" y="490">customer_id</text>
+
+  <path class="rail" d="M610 400 V1140"/>
+  <path class="edge" d="M760 430 V470 H610 V1140 H570"/>
+  <text class="label" x="600" y="790" transform="rotate(-90 600 790)">Optional customer_id association</text>
+
+  <path class="rail" d="M50 360 V1070"/>
+  <path class="rail" d="M70 300 H50"/>
+  <path class="edge" d="M50 1070 H70"/>
+  <text class="label" x="55" y="760" transform="rotate(-90 55 760)">Business has voice sessions</text>
+
+  <path class="edge" d="M570 1080 H690"/>
+
+  <g transform="translate(70 150)">
+    <rect class="card" width="500" height="355" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">BUSINESSES</text>
+    <text class="field" x="22" y="78">id UUID · PK</text>
+    <text class="field" x="22" y="104">owner_user_id UUID · FK → users.id · UNIQUE</text>
+    <text class="field" x="22" y="130">name VARCHAR(160)</text>
+    <text class="field" x="22" y="156">slug VARCHAR(180) · UNIQUE</text>
+    <text class="field" x="22" y="182">industry VARCHAR(80)</text>
+    <text class="field" x="22" y="208">description TEXT · NULL</text>
+    <text class="field" x="22" y="234">contact_phone VARCHAR(40) · NULL</text>
+    <text class="field" x="22" y="260">contact_email VARCHAR(320) · NULL</text>
+    <text class="field" x="22" y="286">address TEXT · NULL</text>
+    <text class="field" x="22" y="312">timezone VARCHAR(80); working_hours JSON</text>
+    <text class="field" x="22" y="338">created_at TIMESTAMP WITH TIME ZONE</text>
+  </g>
+
+  <g transform="translate(690 150)">
+    <rect class="card" width="500" height="280" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">CUSTOMERS</text>
+    <text class="field" x="22" y="78">id UUID · PK</text>
+    <text class="field" x="22" y="105">business_id UUID · FK → businesses.id · indexed</text>
+    <text class="field" x="22" y="132">name VARCHAR(160)</text>
+    <text class="field" x="22" y="159">phone VARCHAR(40) · NULL</text>
+    <text class="field" x="22" y="186">email VARCHAR(320) · NULL</text>
+    <text class="field" x="22" y="213">notes TEXT · NULL</text>
+    <text class="field" x="22" y="240">created_at; updated_at TIMESTAMP WITH TIME ZONE</text>
+    <text class="field" x="22" y="267">UNIQUE(id, business_id)</text>
+  </g>
+
+  <g transform="translate(690 540)">
+    <rect class="card" width="500" height="280" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">APPOINTMENTS</text>
+    <text class="field" x="22" y="78">id UUID · PK</text>
+    <text class="field" x="22" y="105">business_id UUID · FK → businesses.id</text>
+    <text class="field" x="22" y="132">customer_id UUID · FK → customers.id (composite)</text>
+    <text class="field" x="22" y="159">service VARCHAR(160)</text>
+    <text class="field" x="22" y="186">starts_at; ends_at TIMESTAMP WITH TIME ZONE</text>
+    <text class="field" x="22" y="213">status VARCHAR(20); notes TEXT · NULL</text>
+    <text class="field" x="22" y="240">created_at; updated_at TIMESTAMP WITH TIME ZONE</text>
+    <text class="field" x="22" y="267">CHECK ends_at &gt; starts_at; status CHECK</text>
+  </g>
+
+  <g transform="translate(70 930)">
+    <rect class="card" width="500" height="330" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">VOICE_SESSIONS</text>
+    <text class="field" x="22" y="78">id UUID · PK; business_id UUID · FK</text>
+    <text class="field" x="22" y="105">customer_id UUID · FK → customers.id · NULL</text>
+    <text class="field" x="22" y="132">status VARCHAR(20)</text>
+    <text class="field" x="22" y="159">summary TEXT · NULL</text>
+    <text class="field" x="22" y="186">workflow_state JSON</text>
+    <text class="field" x="22" y="213">started_at TIMESTAMP WITH TIME ZONE</text>
+    <text class="field" x="22" y="240">ended_at TIMESTAMP WITH TIME ZONE · NULL</text>
+    <text class="field" x="22" y="267">created_at; updated_at TIMESTAMP WITH TIME ZONE</text>
+    <text class="field" x="22" y="294">UNIQUE(id, business_id); CHECK status values</text>
+  </g>
+
+  <g transform="translate(690 930)">
+    <rect class="card" width="500" height="250" rx="14"/>
+    <path class="header" d="M14 0 H486 Q500 0 500 14 V46 H0 V14 Q0 0 14 0"/>
+    <text class="table-title" x="22" y="31">VOICE_MESSAGES</text>
+    <text class="field" x="22" y="78">id UUID · PK</text>
+    <text class="field" x="22" y="105">session_id UUID + business_id UUID · composite FK</text>
+    <text class="field" x="22" y="132">role VARCHAR(20)</text>
+    <text class="field" x="22" y="159">content TEXT</text>
+    <text class="field" x="22" y="186">created_at TIMESTAMP WITH TIME ZONE</text>
+    <text class="field" x="22" y="213">CHECK role IN user, assistant, system</text>
+  </g>
+
+  <text class="note" x="690" y="1210">session_id + business_id is a composite foreign key to voice_sessions(id, business_id).</text>
+  <text class="note" x="70" y="1300">Business and Customer repeat the identity diagram for context. Voice-session customer ownership is not enforced by a composite FK.</text>
+</svg>

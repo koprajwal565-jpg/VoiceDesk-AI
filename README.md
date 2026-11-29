@@ -1,295 +1,284 @@
+<div align="center">
+
 # VoiceDesk AI
 
-VoiceDesk AI is a multi-tenant virtual receptionist platform for clinics, hospitals, hotels, restaurants, schools, and SMBs. The current release provides secure business onboarding, business management, appointment/FAQ tools, and a tenant-scoped browser mock receptionist. Real audio processing, external AI providers, telephony, and live staff transfer are not connected.
+### A calmer front desk for every customer.
 
-## Current project status
-Phases 1–5.1 provide the project foundation, authentication, tenant-scoped business APIs, responsive UI, and verified local stabilization. Phase 6 currently provides a persisted, provider-independent voice-session foundation with deterministic mock conversation and a text-based browser experience. It is not real-time voice or production-ready. External SMTP delivery, provider integrations, telephony, backup retention/encryption, centralized monitoring, and production deployment remain unverified.
+**A multi-tenant business workspace with guarded appointment operations, human handoff workflow, and an opt-in voice adapter.**
 
-Phases 7–12 are not implemented. Their execution sequence and blockers are recorded in `PROJECT_PROGRESS.md`. Selecting external AI, telephony, or payment vendors requires a documented cost/data-handling review and explicit configuration; provider calls, real calls, payments, and deployment remain disabled.
+[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![React](https://img.shields.io/badge/UI-React-149ECA?logo=react&logoColor=white)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Redis](https://img.shields.io/badge/Rate%20limits-Redis-DC382D?logo=redis&logoColor=white)](https://redis.io/)
 
-## Phase 6: Voice receptionist foundation (mock)
+[Features](#features) · [Architecture](#architecture) · [Screenshots](#screenshots) · [Setup](#local-development) · [API](#api-overview) · [Roadmap](#implementation-status-and-roadmap)
 
-### Architecture and data flow
-- Authenticated requests resolve the caller's business through the existing `get_current_business` dependency. Every session/history query is scoped to that business; message rows have a composite session/business foreign key.
-- `VoiceSession` and `VoiceMessage` store status, timestamps, optional customer association, summary, workflow state, and transcript. Alembic migration `20261105_03` adds the tables and indexes.
-- The provider contracts in `backend/app/services/voice_providers.py` separate STT, LLM, TTS, and realtime-session management. The current LLM is deterministic and local; STT/TTS explicitly raise unavailable, and the session manager is a no-op. No external provider keys or network calls are used.
-- The browser sends typed text to the API, which loads only that business's saved receptionist settings and FAQs, runs the mock workflow, persists user/assistant messages, and returns the transcript. Microphone permission is optional but audio is not recorded, uploaded, transcribed, or spoken.
-- Appointment checks reuse existing business-hour and overlap rules. The mock requires an exact future time with timezone, service, name, and phone. A first turn checks availability; a separate `CONFIRM` turn rechecks and only then creates the appointment/customer. Unsupported cancellation/rescheduling and requests for staff are flagged for follow-up; no live transfer/notification is configured.
+</div>
 
-### Voice APIs
-- `POST /api/v1/voice/sessions` — create/start a session and persist a mock greeting.
-- `GET /api/v1/voice/sessions?limit=30&offset=0` — tenant-scoped paginated call history.
-- `GET /api/v1/voice/sessions/{session_id}` — tenant-scoped transcript.
-- `POST /api/v1/voice/sessions/{session_id}/start` — resume an interrupted/failed session; ended sessions cannot restart.
-- `POST /api/v1/voice/sessions/{session_id}/messages` — process a text turn.
-- `POST /api/v1/voice/sessions/{session_id}/end` — end an active session and persist its summary/status.
+> **Current product status:** VoiceDesk AI provides account/workspace management, tenant-scoped customer and appointment records, guarded cancellation/rescheduling, FAQs, persisted receptionist sessions, analytics, monthly usage accounting, and a staff-facing tenant-scoped human handoff workflow. Browser recording and LocalAI-compatible STT/LLM/TTS adapters are implemented behind explicit configuration; mock mode remains the default. PostgreSQL integration and Playwright Chromium workflows passed against an isolated test database. Telephony, live model quality, SMTP delivery, encrypted off-host backups, real provider certification, monitoring, and deployment remain external configuration/verification tasks.
 
-No new environment variables are required for mock mode. Standard local setup applies migrations with `py -3.12 -m alembic upgrade head` from `backend`; use only the explicitly configured target database. Voice tests cover SQLite-backed API workflows plus PostgreSQL persistence/tenant boundaries against `voicedesk_test`.
+## Overview
 
-### Current limitations
-- This is a mock text simulator, not STT/TTS, streaming audio, a phone call, or a real LLM.
-- The optional browser microphone button only requests permission and toggles the local track; it does not process or transmit audio.
-- Human handoff is a history flag only. There is no staff alert, transfer, cancellation/reschedule identity verification, or external provider configuration.
-- Deterministic FAQ keyword matching is intentionally limited and must not be presented as a production conversational model.
-- Do not enable provider integrations or send real calls/emails without explicit configuration, security review, and cost approval.
+VoiceDesk AI is a foundation for a business front-desk workspace. A business owner can create a workspace, maintain business details and operating hours, manage customers and appointments, and save reusable FAQ answers. The mock receptionist demonstrates selected FAQ and appointment workflows using typed messages and persisted session history.
 
-## Phase 7 progress: optional self-hosted LocalAI adapter
+This repository is suitable for local development and evaluation. It is **not a production call-handling system**. Optional LocalAI-compatible adapters are disabled by default and have not been connected to a model.
 
-The backend now contains optional LocalAI-compatible adapters for STT, LLM and TTS, while mock providers remain the defaults. The adapters use LocalAI's OpenAI-compatible chat/transcription/speech endpoints. Audio is size- and MIME-checked before transcription; provider timeouts and transient HTTP/network failures have bounded retries and sanitized errors. The model may select a tenant FAQ by ID, but the backend returns the stored FAQ answer verbatim; unsupported factual answers fall back safely. Booking confirmation still requires a pending booking and an exact explicit confirmation, then the backend rechecks availability before commit.
+## Features
 
-**No LocalAI service was started, no model was downloaded, and no provider API call or customer-data processing was performed.** There is no STT upload API or browser audio pipeline yet; those are Phase 8 work. Usage/token/cost tracking is also not implemented. Real model quality, multilingual accuracy, latency and hardware requirements remain unverified. Keep all provider settings at `mock` until an explicit approval to process the intended data.
+| Area | Status | What works today |
+|---|---|---|
+| Account and workspace | Implemented | Registration, login, short-lived access JWTs, rotating refresh sessions, logout, and one owner/business workspace |
+| Password recovery | Implemented locally | Single-use hashed reset tokens; local reset email is captured by Mailpit |
+| Business settings | Implemented | Profile, timezone, operating hours, and receptionist configuration |
+| Customers | Implemented | Tenant-scoped CRUD, search, contact filters, and pagination |
+| Appointments | Implemented | Tenant-scoped CRUD, customer association, overlap checks, identity-verified cancellation/rescheduling with explicit confirmation, idempotency, audit history, and timezone-aware filtering |
+| FAQ knowledge base | Implemented | Tenant-scoped FAQ CRUD and search; the mock receptionist can use only the current business's saved answers |
+| Receptionist sessions | Text mock plus optional audio path | Persisted transcripts, session history, summary, optional customer association, typed fallback, and provider-gated browser audio |
+| Booking workflow | Text mock only | Availability check, explicit confirmation, and a second availability check before a booking is saved |
+| STT / LLM / TTS | Interfaces and optional adapters | Deterministic mocks are the default; optional LocalAI-compatible adapters require explicit configuration and selected models |
+| Browser audio | Provider-gated local integration | MediaRecorder capture, bounded upload, STT/receptionist/TTS path, playback when configured; mock mode reports provider unavailability |
+| Human handoff | Implemented locally | Tenant-scoped requests, staff assignment, status/priority, in-app notifications, history, and optional SMTP notification |
+| Telephony / live staff transfer | Not implemented | No phone provider, public webhook, number purchase, or live transfer |
+| Analytics / subscriptions / billing | Not implemented | No fabricated usage metrics or payment processing |
 
-Configuration examples (root `.env.example`):
+Unknown requests may be met with a clarification or follow-up flag. A booking is reported complete only after the backend saves it successfully.
 
-- `VOICE_LLM_PROVIDER`, `VOICE_STT_PROVIDER`, `VOICE_TTS_PROVIDER`: `mock` by default; `localai` is optional.
-- `VOICE_LOCALAI_ENABLED`: explicit additional gate, defaults to `false`.
-- `LOCALAI_BASE_URL`: defaults to local `http://127.0.0.1:8080`; plaintext HTTP is restricted to local development hosts, and production requires HTTPS plus `LOCALAI_API_KEY`.
-- `LOCALAI_LLM_MODEL`, `LOCALAI_STT_MODEL`, `LOCALAI_TTS_MODEL`: model names configured in the self-hosted LocalAI instance.
-- `VOICE_LANGUAGE`, `VOICE_TTS_NAME`, `VOICE_TTS_SPEED`, `VOICE_TTS_FORMAT`, `VOICE_PROVIDER_TIMEOUT_SECONDS`, `VOICE_PROVIDER_RETRIES`, `VOICE_AUDIO_MAX_BYTES`: configurable speech locale/output and bounded processing settings.
+## Architecture
 
-### Self-hosted option: costs, licensing and deployment
-- The LocalAI runtime currently describes itself as open-source MIT-licensed. There is no per-request cloud/API charge when inference is actually run on owned hardware. That is not zero total cost: CPU/GPU hardware, RAM/VRAM, disk/model storage, electricity, administration, security, and backups are the operator's responsibility.
-- Every downloaded model and voice has its own license and terms. Check the exact model card/license, commercial-use restrictions, attribution requirements, voice-use/consent conditions, and language coverage before download or use. No specific model is selected or bundled here.
-- LocalAI documents OpenAI-compatible chat, audio transcription (including Whisper-family backends), TTS endpoints, CPU images, and Windows Docker/WSL2-compatible container deployment. Model images/weights can be large and initial model installation requires network access. No optional LocalAI service was added to Compose; starting it or downloading weights is a separate, explicit operator action.
-- Multilingual STT and TTS capabilities vary by the installed model/backend; validate representative English and Indian-language utterances (including code-switching) with synthetic/test audio before considering real data. Local inference does not by itself establish privacy: protect the host, API key, network, traces, and model storage, and confirm the runtime does not retain or export inputs under the chosen settings.
-- Public references consulted (2026-11-05): [LocalAI project](https://localai.io/), [container deployment](https://localai.io/docs/installation/containers/), [text generation API](https://localai.io/docs/features/text-generation/), [audio transcription](https://localai.io/docs/features/audio-to-text/), and [text-to-audio](https://localai.io/docs/features/text-to-audio/). Licensing and capabilities should be rechecked when choosing concrete models.
+The full diagrams are available in [`docs/assets/diagrams.md`](docs/assets/diagrams.md) as Mermaid source and as SVG images below.
 
-Phases 8–12 remain unimplemented: browser audio, telephony, verified cancellation/rescheduling and escalation, subscriptions/billing, database-backed analytics, comprehensive E2E testing, and production readiness. Telephony remains mock-only and billing is not implemented; no phone numbers, payments, or live calls are configured.
+### System architecture
 
-## Tech stack
-- Frontend: React, TypeScript, Vite, React Router, React Hook Form, Zod, Lucide React, Tailwind CSS
-- Backend: FastAPI, SQLAlchemy, Pydantic, Alembic, Argon2, PyJWT
-- Database: PostgreSQL; SQLite is used only for isolated tests
-- Local services: PostgreSQL, Redis, Mailpit via Docker Compose
-- Voice integrations: provider interfaces and local mocks only; no external AI or telephony vendor is selected or configured
+![VoiceDesk AI system architecture](docs/assets/system-architecture.svg)
 
-## Project structure
-- `frontend/` – Public marketing, auth forms, protected dashboard, reusable business-management UI, and typed API clients.
-- `backend/` – FastAPI authentication, business, and mock voice-session APIs, SQLAlchemy models, password/email services, migrations, and tests.
-- `docs/` – solution architecture, current database schema, setup guide, and API documentation.
-- `frontend/src/design-system.css` – shared design tokens, responsive styles, dialogs, notifications, tables, and calendar treatments.
+### Application workflow
 
-## Get started (Windows PowerShell)
-Prerequisites: Docker Desktop with Compose, Python 3.12, and Node.js 24.
+![VoiceDesk AI application workflow](docs/assets/application-workflow.svg)
 
-### Install Docker Desktop (manual Windows step)
-Install Docker Desktop using Docker's [official Windows instructions](https://docs.docker.com/desktop/setup/install/windows-install/). Use the recommended per-user installation and the WSL 2 Linux-container backend. If WSL is not installed, open PowerShell as Administrator, run `wsl --install`, and restart Windows as requested by Microsoft. Ensure hardware virtualization is enabled and the machine meets Docker's current requirements. Start Docker Desktop from the Start menu and wait until it reports that the engine is running. Then open a new PowerShell terminal and verify:
+### Text mock receptionist workflow
 
-```powershell
-wsl --version
-docker --version
-docker compose version
-docker info
+![VoiceDesk AI text mock receptionist workflow](docs/assets/receptionist-workflow.svg)
+
+### Database ER diagram
+
+The SQLAlchemy ER diagram is split into two responsive views so every table and column stays readable. Business and Customer appear in both views for context. Appointment/customer and voice-message/session references have database-level composite constraints; voice-session/customer association uses a customer foreign key, with business ownership checked in application logic.
+
+**Identity and business data**
+
+![VoiceDesk AI identity and business database ER diagram](docs/assets/database-er-identity.svg)
+
+**Appointments and mock sessions**
+
+![VoiceDesk AI appointments and mock-session database ER diagram](docs/assets/database-er-operations.svg)
+
+### Local deployment topology
+
+Compose starts PostgreSQL, Redis, and Mailpit only; the frontend and API run separately during local development. Deployment options and operator-managed production requirements are described in [`docs/deployment-guide.md`](docs/deployment-guide.md).
+
+![VoiceDesk AI local deployment architecture](docs/assets/deployment-architecture.svg)
+
+## Screenshots
+
+These are real browser captures of the locally running UI. The current captures use an isolated temporary SQLite database and synthetic preview account/workspace. No real customer records or production data were used.
+
+| Landing page | Sign in |
+|---|---|
+| ![VoiceDesk AI landing page](docs/assets/screenshots/landing-current.png) | ![VoiceDesk AI login page](docs/assets/screenshots/login-current.png) |
+
+| Workspace registration | Authenticated dashboard |
+|---|---|
+| ![VoiceDesk AI registration page](docs/assets/screenshots/registration-current.png) | ![VoiceDesk AI dashboard](docs/assets/screenshots/dashboard-current.png) |
+
+Additional captures of the business settings, customers, appointments, FAQs, mock receptionist, and session history are in [`docs/assets/screenshots/`](docs/assets/screenshots/).
+
+## Technology stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, TypeScript, Vite, React Router, React Hook Form, Zod, Lucide |
+| Backend | Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, Alembic |
+| Persistence | PostgreSQL 16; SQLite for isolated automated tests and preview screenshots |
+| Infrastructure | Redis 7 for authentication rate limiting; Mailpit for local SMTP capture; Docker Compose |
+| Security | Argon2 password hashing, PyJWT, HttpOnly rotating refresh cookie, Redis-backed auth rate limiting |
+| Voice foundation | Mock-first provider interfaces; optional LocalAI-compatible STT/LLM/TTS adapters |
+| Validation | Pytest, Vitest, Testing Library, Oxlint, TypeScript compiler |
+
+## Repository structure
+
+```text
+.
+├── backend/
+│   ├── app/
+│   │   ├── api/v1/          # Auth, business, customer, appointment, FAQ, and voice routes
+│   │   ├── core/            # Settings, JWT/password helpers, and rate limiting
+│   │   ├── database/        # SQLAlchemy engine and session
+│   │   ├── models/          # SQLAlchemy entities
+│   │   ├── schemas/         # Pydantic request/response models
+│   │   └── services/        # Email, appointment, and mock/provider workflows
+│   ├── migrations/versions/ # Alembic migrations
+│   ├── tests/               # API, security, and service tests
+│   └── requirements.txt
+├── docs/
+│   ├── api-documentation.md
+│   ├── architecture.md
+│   ├── database-schema.md
+│   ├── setup-guide.md
+│   └── assets/              # Mermaid sources, SVG diagrams, and genuine UI screenshots
+├── frontend/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── contexts/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   └── test/
+│   ├── package.json
+│   └── vite.config.ts
+├── .env.example
+├── docker-compose.yml
+└── README.md
 ```
 
-Docker Desktop installation, WSL enablement, firmware virtualization, and any required Windows restart require manual action.
+Generated directories such as `node_modules`, build output, caches, virtual environments, and local `.env` files are not source deliverables. Dockerfiles are provided for the backend and frontend; Compose starts only the local supporting PostgreSQL, Redis and Mailpit services.
 
-1. From the project root, copy the root-level `.env.example` (there is no separate `backend/.env.example`) and generate local-only credentials:
+## Local development
 
-   ```powershell
-   Copy-Item .env.example .env
-   $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-   $secretBytes = New-Object byte[] 32
-   $databasePasswordBytes = New-Object byte[] 32
-   $rng.GetBytes($secretBytes)
-   $rng.GetBytes($databasePasswordBytes)
-   $secret = [Convert]::ToBase64String($secretBytes)
-   $databasePassword = [Convert]::ToBase64String($databasePasswordBytes)
-   $rng.Dispose()
-   $envText = Get-Content .env -Raw
-   $envText = $envText -replace '(?m)^SECRET_KEY=.*$', "SECRET_KEY=$secret"
-   $envText = $envText -replace '(?m)^POSTGRES_PASSWORD=.*$', "POSTGRES_PASSWORD=$databasePassword"
-   [System.IO.File]::WriteAllText((Resolve-Path .env), $envText, [System.Text.UTF8Encoding]::new($false))
-   ```
+### Prerequisites
 
-   `.env` is git-ignored. Keep production credentials in a secrets manager; do not reuse these local values.
-2. Validate the resolved Compose configuration, start infrastructure, and wait for PostgreSQL and Redis health checks:
+- Windows 10/11 with Docker Desktop and Docker Compose
+- Python 3.12
+- Node.js compatible with the frontend toolchain (Node 24 was used for local validation)
 
-   ```powershell
-   docker compose config
-   docker compose up -d --wait postgres redis mailpit
-   docker compose ps
-   docker inspect --format='{{.Name}}: {{.State.Health.Status}}' voicedesk-postgres voicedesk-redis
-   docker logs voicedesk-mailpit --tail 30
-   ```
+### 1. Configure environment safely
 
-   PostgreSQL, Redis, and Mailpit ports are bound to `127.0.0.1` for local development.
-3. In a backend terminal:
-
-   ```powershell
-   Set-Location backend
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   python -m pip install -r requirements.txt
-   python -m alembic upgrade head
-   python -m uvicorn app.main:app --reload
-   ```
-4. In a separate frontend terminal:
-
-   ```powershell
-   Set-Location frontend
-   npm ci
-   npm test
-   npm run lint
-   npm run build
-   npm run dev
-   ```
-5. Open `http://localhost:5173`; API docs are at `http://localhost:8000/docs`, and local reset emails at `http://localhost:8025`.
-
-To run the backend suite, use `python -m pytest -q` from `backend`. To stop local services, run `docker compose down`; `docker compose down -v` also deletes the local PostgreSQL data volume.
-
-### Real PostgreSQL integration checks
-The default backend tests use isolated SQLite. To run the additional real-PostgreSQL API suite, create a **dedicated disposable database named exactly `voicedesk_test`** and set its URL only for the current PowerShell session. For the Compose instance above:
+From the repository root, copy the example only when `.env` does not already exist. **Do not overwrite existing configuration.** Set a strong local `SECRET_KEY` and `POSTGRES_PASSWORD`; keep all real values out of Git.
 
 ```powershell
-docker exec voicedesk-postgres psql -U postgres -d postgres -c "CREATE DATABASE voicedesk_test"
-$escapedPassword = [Uri]::EscapeDataString($databasePassword)
-$env:DATABASE_URL = "postgresql+psycopg://postgres:$escapedPassword@localhost:5432/voicedesk_test"
-$env:VOICEDESK_TEST_DATABASE_URL = $env:DATABASE_URL
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+### 2. Start supporting services
+
+From the repository root:
+
+```powershell
+docker compose config -q
+docker compose up -d --wait postgres redis mailpit
+docker compose ps
+```
+
+Compose binds service ports to loopback. Mailpit's inbox is at `http://localhost:8025` and its SMTP endpoint is `localhost:1025`. No application container is defined.
+
+### 3. Install, migrate, and run the backend
+
+In a new PowerShell terminal:
+
+```powershell
 Set-Location backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 python -m alembic upgrade head
-python -m pytest tests/test_postgres_integration.py -q
+python -m uvicorn app.main:app --reload
 ```
 
-Replace the username/password/database host if you changed the Compose settings. The integration test refuses to run unless its target database name is `voicedesk_test`, verifies migrations and DB readiness, exercises auth and CRUD/tenant boundaries against PostgreSQL, closes and reopens the API test client to check persisted rows, and removes only its unique test accounts and related records. It does not restart the PostgreSQL container. PostgreSQL container-restart persistence was separately verified on 2026-11-05 using a temporary uniquely named table and record in `voicedesk_test`; only the PostgreSQL container was restarted, health returned, the record remained, and the temporary table was then removed.
+The backend loads the root `.env`. The default local API is `http://localhost:8000`; OpenAPI is available at `/docs`.
 
-## Authentication
-- `GET /health` reports API liveness; `GET /health/ready` checks PostgreSQL and, while auth throttling is enabled, Redis. It returns `503` if either dependency is unavailable.
-- `POST /api/v1/auth/register` creates a user and their initial business workspace.
-- `POST /api/v1/auth/login` issues a short-lived access JWT and an HttpOnly refresh cookie.
-- `POST /api/v1/auth/refresh` rotates a server-tracked refresh session.
-- `POST /api/v1/auth/logout` revokes the refresh session and expires the cookie.
-- `GET /api/v1/auth/me` returns the authenticated user and business.
-- `POST /api/v1/auth/forgot-password` and `/api/v1/auth/reset-password` support single-use, expiring reset tokens sent through SMTP.
-- Registration, login, password-reset request, and password-reset completion are rate limited with atomic Redis fixed-window counters per endpoint and client IP. Defaults are 10 requests per 60 seconds; configure `AUTH_RATE_LIMIT_ENABLED`, `AUTH_RATE_LIMIT_REQUESTS`, and `AUTH_RATE_LIMIT_WINDOW_SECONDS`. A limit returns `429` with `Retry-After`. If Redis is unavailable, these routes fail closed with `503`; readiness reports Redis as unavailable too. For reverse-proxy deployments, configure the app server to trust forwarded client IPs only from known proxy addresses, or all clients may share the proxy's limit bucket.
-- API docs are available at `http://localhost:8000/docs`.
+### 4. Install and run the frontend
 
-### Email and password-reset delivery
-Local Compose starts Mailpit; the host-run backend uses `SMTP_HOST=localhost` and `SMTP_PORT=1025`, with the captured inbox at `http://localhost:8025`. Password-reset requests return the same generic response whether the account exists or delivery fails. A reset token is single-use and expires after `PASSWORD_RESET_EXPIRE_MINUTES`; when SMTP delivery raises an expected network/protocol error, the pending token is removed and the failure log contains only an event and exception type.
-
-The effective local settings currently point to Mailpit on `localhost:1025` with STARTTLS and SMTP authentication disabled. Production must use a managed SMTP provider or approved relay, a verified sender/domain and deliverability records (SPF, DKIM, and DMARC), TLS (`SMTP_USE_TLS=true`), and a paired username/password when SMTP authentication is used. Keep credentials in a secrets manager, monitor delivery/bounces, use HTTPS for the reset destination, and ensure the frontend/reverse proxy does not log reset-token query strings or send them in referrers/analytics. No real email was sent during Phase 5 verification. The existing `.env` was preserved; its secret values were not inspected or documented.
-
-When an SMTP provider is selected, configure `SMTP_HOST`, the provider's `SMTP_PORT`, `SMTP_FROM_EMAIL` for its verified sender, `SMTP_USE_TLS=true`, and both `SMTP_USER` and `SMTP_PASSWORD` if authentication is required. Put credentials in the deployment secret manager; verify SPF/DKIM/DMARC and perform a controlled staging delivery and bounce check before enabling production password resets. `FRONTEND_ORIGIN` must be the HTTPS origin used to construct reset links. Readiness intentionally checks PostgreSQL and Redis, not SMTP; delivery failures are logged as a sanitized event and exception type and the reset request retains a generic response.
-
-### PostgreSQL backup and non-destructive restore verification
-The Windows PowerShell example below uses `pg_dump`/`pg_restore` inside the running PostgreSQL container, writes a custom-format backup to a unique user-local path, and restores only to a newly created database. Before any backup, verify the intended database with `SELECT current_database()` and its Alembic revision. The Phase 5 drill used only `voicedesk_test` at revision `20261103_02`; do not infer that the separate `voicedesk` database has the same schema.
+In another PowerShell terminal:
 
 ```powershell
-$sourceDb = "voicedesk_test"
-$identity = docker exec voicedesk-postgres psql -U postgres -d $sourceDb -Atc "SELECT current_database() || '|' || (SELECT version_num FROM alembic_version)"
-if ($LASTEXITCODE -ne 0 -or $identity -ne "voicedesk_test|20261103_02") { throw "Unexpected backup source; stop" }
-$markerTable = "backup_drill_" + [guid]::NewGuid().ToString("N")
-$markerValue = "restore-check-" + [guid]::NewGuid().ToString("N")
-docker exec voicedesk-postgres psql -v ON_ERROR_STOP=1 -U postgres -d $sourceDb -c "CREATE TABLE public.$markerTable (marker text PRIMARY KEY); INSERT INTO public.$markerTable VALUES ('$markerValue')"
-if ($LASTEXITCODE -ne 0) { throw "Could not create the unique drill marker" }
-$sourceTables = @(docker exec voicedesk-postgres psql -U postgres -d $sourceDb -Atc "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")
-if ($LASTEXITCODE -ne 0) { throw "Could not inspect source schema" }
-$backupDir = Join-Path $env:LOCALAPPDATA "VoiceDeskAI\backups"
-New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
-$backup = Join-Path $backupDir ("voicedesk_test-" + [guid]::NewGuid().ToString("N") + ".dump")
-$containerDump = "/tmp/" + [IO.Path]::GetFileName($backup)
-docker exec voicedesk-postgres pg_dump -U postgres -d $sourceDb -Fc -f $containerDump
-if ($LASTEXITCODE -ne 0) { throw "pg_dump failed" }
-docker cp "voicedesk-postgres:$containerDump" $backup
-if ($LASTEXITCODE -ne 0) { throw "docker cp failed" }
-if ((Get-Item $backup).Length -le 0) { throw "Backup file is empty" }
-$restoreDb = "voicedesk_restore_verify_" + [guid]::NewGuid().ToString("N")
-$exists = docker exec voicedesk-postgres psql -U postgres -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname = '$restoreDb'"
-if ($LASTEXITCODE -ne 0) { throw "Could not check restore target" }
-if (($exists | Out-String).Trim() -eq "1") { throw "Restore target already exists; stop" }
-docker exec voicedesk-postgres createdb -U postgres $restoreDb
-if ($LASTEXITCODE -ne 0) { throw "Could not create isolated restore target" }
-docker cp $backup "voicedesk-postgres:$containerDump"
-if ($LASTEXITCODE -ne 0) { throw "Could not copy backup into PostgreSQL container" }
-docker exec voicedesk-postgres pg_restore --exit-on-error -U postgres -d $restoreDb $containerDump
-if ($LASTEXITCODE -ne 0) { throw "Restore failed; preserve the temporary database and investigate" }
-$restored = docker exec voicedesk-postgres psql -U postgres -d $restoreDb -Atc "SELECT current_database() || '|' || (SELECT version_num FROM alembic_version)"
-if ($LASTEXITCODE -ne 0 -or $restored -ne "$restoreDb|20261103_02") { throw "Restore verification failed; preserve the temporary database" }
-$restoredTables = @(docker exec voicedesk-postgres psql -U postgres -d $restoreDb -Atc "SELECT tablename FROM pg_tables WHERE schemaname='public' ORDER BY tablename")
-if ($LASTEXITCODE -ne 0 -or ($sourceTables -join '|') -ne ($restoredTables -join '|')) { throw "Restored schema differs; preserve the temporary database" }
-$restoredMarker = docker exec voicedesk-postgres psql -U postgres -d $restoreDb -Atc "SELECT marker FROM public.$markerTable"
-if ($LASTEXITCODE -ne 0 -or $restoredMarker -ne $markerValue) { throw "Representative marker failed; preserve the temporary database" }
-# Drop only this drill-created database after schema and representative data have been verified.
-docker exec voicedesk-postgres dropdb -U postgres $restoreDb
-if ($LASTEXITCODE -ne 0) { throw "Could not remove the verified drill-created database" }
-docker exec voicedesk-postgres psql -v ON_ERROR_STOP=1 -U postgres -d $sourceDb -c "DROP TABLE public.$markerTable"
-if ($LASTEXITCODE -ne 0) { throw "Could not remove the drill-created marker table" }
-docker exec voicedesk-postgres rm -f $containerDump
-if ($LASTEXITCODE -ne 0) { throw "Could not remove the in-container dump copy" }
+Set-Location frontend
+npm ci
+npm run dev
 ```
 
-Never use `pg_restore --clean`, restore over an existing database, delete/prune volumes, or drop any database except the uniquely named database created by the current successful drill. If a restore check fails, leave that temporary database intact for investigation. Dump files contain application data; restrict access, encrypt backups, retain copies off-host, and define recovery objectives before production use.
+Open `http://localhost:5173`. The development API defaults to `http://localhost:8000`. The production build requires an HTTPS API origin; use a placeholder only to validate a build:
 
-For production, encrypt the dump before it leaves the trusted database host or use a managed backup service with customer-controlled encryption keys. Suitable deployment choices include a cloud KMS-backed object-store encryption policy, or an approved `age`/GPG key workflow with keys stored separately from backups. BitLocker protects a local Windows volume at rest but is not a substitute for encrypted off-host copies. Define an automated retention schedule (for example, daily snapshots plus tested monthly retention) based on approved RPO/RTO, monitor backup job success, and periodically restore into an isolated database. No backup encryption, off-host copy, automated retention, or production restore was configured or tested in this local review.
+```powershell
+$env:VITE_API_BASE_URL = "https://api.example.test"
+npm run build
+Remove-Item Env:\VITE_API_BASE_URL
+```
 
-**Verified local drill:** created and validated a `voicedesk_test` backup at revision `20261103_02`, restored to `voicedesk_restore_verify_b24f0fd3d2294c0d8c56641f84086933`, matched all 10 public tables and verified a unique marker record, then dropped only that temporary restore database and the marker table created for the drill. The retained custom-format dump is `C:\Users\PRAJWAL K O\AppData\Local\VoiceDeskAI\backups\voicedesk_test-b24f0fd3d2294c0d8c56641f84086933.dump` (21,119 bytes). PostgreSQL volume and pre-existing databases were not removed or reset. This one local drill does not verify production backup encryption, off-host retention, schedule, or RPO/RTO.
+The example origin is not a real service endpoint. Do not use it as a production configuration.
 
-### Production deployment checklist
-- `APP_ENV` must be explicitly set to `development` or `production`; there is no implicit default. Set `APP_ENV=production`, a unique secret-manager-provided `SECRET_KEY` (at least 32 bytes), `COOKIE_SECURE=true`, and an HTTPS-only `FRONTEND_ORIGIN`.
-- Serve the frontend and API only over HTTPS. Production builds require build-time `VITE_API_BASE_URL` and fail unless it is a valid HTTPS URL without embedded credentials, query, or fragment. Production frontend requests also enforce HTTPS.
-- Configure PostgreSQL TLS with `POSTGRES_SSLMODE=verify-full` (or `verify-ca`) and install/validate the corresponding CA certificates. If using `DATABASE_URL`, include `sslmode=verify-full` or `verify-ca`. Do not reuse local Compose credentials.
-- Keep `AUTH_RATE_LIMIT_ENABLED=true`; set trusted proxy addresses narrowly so client-IP throttling cannot be spoofed. Store database, SMTP, Redis, and signing secrets in a managed secret store.
-- Apply Alembic migrations as an explicit deployment/release step with a verified target database; API startup does not auto-run migrations. Compose provides local PostgreSQL, Redis and Mailpit only, with restart policies, local PostgreSQL persistence, loopback-bound ports, and health checks; it is not a production application deployment.
-- Configure centralized access-controlled logs, alerting, metrics, and monitoring for PostgreSQL, Redis, SMTP delivery, and the hosting platform. These external production controls were not exercised locally.
-- STARTTLS uses the system trust store and certificate/hostname verification. Local Mailpit remains configured without TLS; no email was sent during review.
+## Testing and quality checks
 
-### Compose and operational limits
-Compose runs only local PostgreSQL, Redis, and Mailpit; no API/frontend deployment or service `depends_on` orchestration is defined. The inspected containers use `unless-stopped`. PostgreSQL has a named persistent volume and a `pg_isready` health check; Redis has a `redis-cli ping` health check and an image-created anonymous `/data` volume; Mailpit's current image supplies a `/mailpit readyz` health check and has no configured persistent inbox volume. Host ports are loopback-bound. Redis rate-limit state and Mailpit inbox persistence across container replacement are not production guarantees. Health checks establish local process/service readiness only, not alert delivery or application end-to-end health.
+Run backend commands from `backend` and frontend commands from `frontend`:
 
-### Logging and monitoring
-API error logs use event/key-value fields and include only the HTTP method/route template or a dependency event and exception type. They deliberately omit exception text and traceback to avoid logging SQL parameters, SMTP responses, request data, credentials, or tokens. `/health` is liveness; `/health/ready` checks PostgreSQL and Redis when rate limiting is enabled. SMTP is not a readiness dependency; delivery failures are surfaced through sanitized logs and the generic password-reset response. Production still needs centralized log collection with access controls/retention, alerting, metrics/traces, and infrastructure monitoring; do not enable request-body/header logging or log reset URLs.
+```powershell
+# Backend
+Set-Location backend
+python -m pytest -q
+python -m pip check
+python -m alembic upgrade head --sql
 
-## Phase 3 API coverage
-- Business profile: `GET/PUT /api/v1/business`.
-- Receptionist configuration: `GET/PUT /api/v1/receptionist`.
-- Customers: `GET/POST /api/v1/customers`, `GET/PUT/DELETE /api/v1/customers/{customer_id}`.
-- Appointments: `GET/POST /api/v1/appointments`, `GET/PUT/DELETE /api/v1/appointments/{appointment_id}`, and `POST /api/v1/appointments/{appointment_id}/cancel`.
-- FAQs: `GET/POST /api/v1/knowledge/faqs`, `GET/PUT/DELETE /api/v1/knowledge/faqs/{faq_id}`.
-- Business-management requests require authentication and are scoped to the user's owned business. Appointment/customer references are tenant-constrained, and active appointment conflicts return `409`.
+# Frontend
+Set-Location ..\frontend
+npm test -- --run
+npm run lint
+$env:VITE_API_BASE_URL = "https://api.example.test"
+npm run build
+Remove-Item Env:\VITE_API_BASE_URL
+```
 
-## Phase 4 UI/UX coverage
-- Public site: landing, product capabilities, how it works, industries, pricing status, FAQ, contact, and footer.
-- Authentication: responsive sign-up, login, forgot-password, and reset-password flows with validation, password visibility, and error states.
-- Dashboard: responsive sidebar/mobile drawer, account menu, overview with real upcoming appointments, and clear unavailable-feature status.
-- Business management: profile, working hours/timezone, receptionist preferences, searchable/filterable customers, customer details, appointment list/calendar, and searchable FAQ management.
-- Shared interaction patterns: accessible dialogs and delete confirmations, toast notifications, loading/error/empty states, retry controls, and pagination where supported by the API.
-- Receptionist configuration stores preferences only; it does not place or receive calls.
+The PostgreSQL integration test requires `VOICEDESK_TEST_DATABASE_URL` and is restricted to the dedicated `voicedesk_test` database. Without that variable, that test is skipped. Do not point tests or migrations at production or a general development database.
 
-## Phase 6 UI and verification
-- Dashboard includes a responsive Live voice lab and Call history page. The simulator clearly labels text replies as mock and exposes permission/error/processing/session states without representing microphone input as recognized speech.
-- **Passed:** Alembic migration applied forward to the explicitly verified `voicedesk_test` database only; final revision `20261105_03`. The PostgreSQL integration test verifies voice FAQ response, cross-tenant denial, end status, and transcript persistence across client restart.
-- **Passed:** Backend full suite: 38 tests, including PostgreSQL integration against only `voicedesk_test`; `py -3.12 -m pip check`: no broken requirements.
-- **Passed:** Frontend tests: 10 across 6 files; `npm run lint`; production `npm run build` with `VITE_API_BASE_URL=https://localhost:8000`.
-- **Passed:** `docker compose config -q`; PostgreSQL, Redis, and Mailpit were healthy in the Windows PowerShell execution environment.
-- **Not implemented / not tested:** Real STT/TTS/LLM providers, streaming audio, telephony, live handoff, external SMTP delivery, production deployment, and paid services. This verification does not establish production readiness.
+## API overview
 
-## Validation
-- Frontend production build: `npm run build`.
-- Frontend lint: `npm run lint`.
-- Frontend automated auth/customer/appointment/FAQ flows: `npm test`.
-- Backend tests (CRUD, authentication, security, tenancy, health/readiness): `python -m pytest -q`.
-- PostgreSQL migration SQL generation: `python -m alembic upgrade head --sql` from `backend`.
-- Backend pinned-dependency scan: `python -m pip_audit -r requirements.txt --no-deps --disable-pip` (install `pip-audit` separately if needed).
-- npm dependency scan: `npm audit`.
-- For a production frontend build in Windows PowerShell, set `$env:VITE_API_BASE_URL` to the real HTTPS API origin before `npm run build`; the build intentionally fails if this is missing or insecure.
-- **Passed (2026-11-05):** In the Windows PowerShell execution environment, Docker 29.9.2/Linux and Compose v5.6.1 worked; `docker compose config --quiet` passed, and PostgreSQL, Redis, and Mailpit were healthy. The current PowerShell process was not verified as VS Code's integrated terminal.
-- **Passed:** `voicedesk_test` was verified at `20261103_02`. A uniquely tagged record survived a normal restart of only the PostgreSQL container. The safe backup/restore drill matched the schema/revision and marker record in a unique temporary DB, then removed only its own temporary DB/table. The retained dump is recorded above. No existing database or volume was deleted/reset.
-- **Passed:** Backend 35 tests (including PostgreSQL integration) using only `voicedesk_test`; `py -3.12 -m pip check`; `pip-audit -r requirements.txt --no-deps --disable-pip` found no known vulnerabilities; frontend 9 tests across 5 files, lint, production build, and full `npm audit` including development dependencies (0 vulnerabilities). `npm audit --omit=dev` also reported 0 vulnerabilities. Production HTTPS/database-TLS/environment configuration tests passed. A production build rejected an HTTP API URL and succeeded with an HTTPS URL.
-- **Passed:** SMTP STARTTLS now uses a default certificate-verifying SSL context; a mock-only test verifies certificate and hostname validation without sending email. Production configuration with no explicit `APP_ENV` or an unrecognized environment now fails validation.
-- **Failed, resolved:** Initial backend URL/config test attempts failed due redacted URL rendering and settings tests inheriting `DATABASE_URL`. Corrected the ephemeral test URL and isolated test configuration; the final backend suite passed. No migration or destructive database operation resulted from failed attempts.
-- **Skipped intentionally:** No real SMTP email/provider delivery, external production deployment, or paid/external monitoring was used.
-- **Unverified:** Production SMTP setup/deliverability, encrypted/off-host backup retention and recovery objectives, centralized monitoring/alerting, production TLS certificates/secrets management, and whether VS Code's integrated terminal shares this execution environment. Local verification does not establish production readiness.
-- Historical environment checks from 2026-11-04 reported Docker and WSL unavailable. They are superseded by the successful Windows PowerShell verification above.
+The API is versioned under `/api/v1`. Protected business routes derive tenant context from the authenticated user; a client-supplied business ID is not treated as authorization.
 
-## Notes
-- The mock voice session/transcript APIs are implemented; real AI/voice providers, audio processing, telephony, live handoff, integrations, analytics, billing, and production deployment are not implemented.
-- The receptionist's saved instructions and availability are consumed by the deterministic mock workflow, not a live AI or telephony service.
-- PostgreSQL migration and CRUD/tenant integration have now been verified against the dedicated local `voicedesk_test` database. The default backend tests continue to use isolated SQLite; the full run also included the opt-in PostgreSQL integration test.
-- Docker engine, Compose configuration, service health, PostgreSQL migration/integration/restart persistence, and one isolated local backup/restore drill were verified on 2026-11-05 in the Windows PowerShell execution environment. Production backup scheduling/retention, centralized monitoring, and deployment operations remain unverified.
-- Frontend Vitest/Testing Library tests exercise authentication, customer, appointment, FAQ, and mock voice UI flows with API boundary stubs; backend API persistence and tenant tests are separate.
-- Redis-backed authentication rate limiting and safe exception logging are implemented with tests. Production HTTPS, secure cookie, SMTP TLS, and verified PostgreSQL TLS requirements are enforced by configuration. Local Phase 5 verification is complete; external production SMTP, backup retention, centralized monitoring, and deployment operations remain outstanding.
-- Mailpit is a local development mail catcher, not a production email service.
-- Set `COOKIE_SECURE=true` behind HTTPS in production and configure `FRONTEND_ORIGIN`, `VITE_API_BASE_URL`, `POSTGRES_SSLMODE=verify-full` (with CA certificates), SMTP, database credentials, and a strong `SECRET_KEY`.
+| Area | Endpoints |
+|---|---|
+| Health | `GET /health`, `GET /health/ready`, `GET /api/v1/health` |
+| Authentication | `POST /auth/register`, `/login`, `/refresh`, `/logout`, `/forgot-password`, `/reset-password`; `GET /auth/me` |
+| Business | `GET` / `PUT /business`; `GET` / `PUT /receptionist` |
+| Customers | `GET` / `POST /customers`; `GET` / `PUT` / `DELETE /customers/{customer_id}` |
+| Appointments | `GET` / `POST /appointments`; `GET` / `PUT` / `DELETE` / `appointments/{appointment_id}`; `POST /appointments/{appointment_id}/cancel` and `/reschedule`; `GET /appointments/{appointment_id}/audit` |
+| FAQs | `GET` / `POST /knowledge/faqs`; `GET` / `PUT` / `DELETE /knowledge/faqs/{faq_id}` |
+| Text mock sessions | `POST /voice/sessions`; `GET /voice/sessions` and `/voice/sessions/{session_id}`; `POST /voice/sessions/{session_id}/start`, `/messages`, and `/end` |
+| Analytics and usage | `GET /analytics/summary`; `GET /usage/current` and `/usage/history` |
+| Human handoff | `GET` / `POST /handoffs`; `GET` / `PATCH /handoffs/{handoff_id}`; staff, notifications, and request-history routes |
 
-### Historical Docker/WSL environment diagnosis (2026-11-04)
-Checks at that time reported Docker and WSL unavailable in the execution environment. This historical diagnosis was superseded by the successful Windows PowerShell verification on 2026-11-05 above; it is not the current infrastructure status.
+All routes above are prefixed with `/api/v1` except the root health/readiness endpoints. See [`docs/api-documentation.md`](docs/api-documentation.md) or the live `/docs` UI for request schemas and query parameters.
+
+## Security and configuration notes
+
+- Passwords use Argon2; reset tokens are stored as hashes and consumed once.
+- Access and refresh JWT types are separated. Refresh sessions are tracked server-side and rotated; the refresh token is an HttpOnly cookie.
+- Protected resources are scoped to the authenticated business, with additional database constraints for selected cross-tenant references.
+- Authentication rate limiting is Redis-backed and fails closed when enabled but unavailable.
+- Production settings require a strong signing secret, secure cookies, HTTPS frontend origin, SMTP TLS, and verified PostgreSQL TLS.
+- `.env` contains local secrets and must never be committed or pasted into logs/issues. `.env.example` contains placeholders.
+- Local compose, provider adapters, and these checks do not constitute production deployment certification.
+
+## Implementation status and roadmap
+
+### Implemented foundation
+
+- Authenticated, single-owner business workspaces and password recovery
+- Business profile, operating hours, receptionist preferences, customers, appointments, and FAQs
+- Tenant-scoped REST APIs and persisted text mock sessions
+- FAQ responses and guarded appointment workflow in the deterministic mock
+- Frontend tests, backend tests, lint, migration chain, and local Compose support
+
+### Planned work
+
+1. Define a production deployment model, secret-management policy, and operational monitoring.
+2. Select and validate real-time speech and language providers, with explicit privacy, consent, and retention controls.
+3. Implement browser or telephony audio transport and test latency, errors, and recovery end-to-end.
+4. Add a real staff notification/transfer integration and reliable escalation workflow.
+5. Add analytics and billing only after the underlying events, consent, and product requirements are defined.
+
+Until those integrations are implemented and tested, the receptionist must be described as a **text mock**, not a live voice agent.
+
+## Additional documentation
+
+- [Local setup guide](docs/setup-guide.md)
+- [API documentation](docs/api-documentation.md)
+- [Architecture notes](docs/architecture.md)
+- [Database schema](docs/database-schema.md)
+- [Project progress and verification history](PROJECT_PROGRESS.md)

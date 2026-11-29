@@ -42,6 +42,12 @@ class User(Base):
 
 class Business(Base):
     __tablename__ = 'businesses'
+    __table_args__ = (
+        CheckConstraint(
+            "plan IN ('free', 'starter', 'professional', 'business')",
+            name='ck_businesses_plan',
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     owner_user_id: Mapped[uuid.UUID] = mapped_column(
@@ -56,6 +62,7 @@ class Business(Base):
     address: Mapped[str | None] = mapped_column(Text, nullable=True)
     timezone: Mapped[str] = mapped_column(String(80), default='UTC', nullable=False)
     working_hours: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    plan: Mapped[str] = mapped_column(String(20), default='free', nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     owner: Mapped[User] = relationship(back_populates='business')
@@ -178,6 +185,180 @@ class Appointment(Base):
 
     business: Mapped[Business] = relationship(back_populates='appointments', overlaps='customer,appointments')
     customer: Mapped[Customer] = relationship(back_populates='appointments', overlaps='business,appointments')
+    audit_events: Mapped[list['AppointmentAudit']] = relationship(
+        back_populates='appointment', cascade='all, delete-orphan'
+    )
+
+
+class AppointmentAudit(Base):
+    __tablename__ = 'appointment_audit_events'
+    __table_args__ = (
+        UniqueConstraint(
+            'business_id',
+            'idempotency_key',
+            name='uq_appointment_audit_business_idempotency',
+        ),
+        Index('ix_appointment_audit_appointment_created', 'appointment_id', 'created_at'),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('businesses.id', ondelete='CASCADE'), index=True, nullable=False
+    )
+    appointment_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('appointments.id', ondelete='CASCADE'), index=True, nullable=False
+    )
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('users.id', ondelete='SET NULL'), nullable=True
+    )
+    action: Mapped[str] = mapped_column(String(30), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    appointment: Mapped[Appointment] = relationship(back_populates='audit_events')
+
+
+class HandoffStaff(Base):
+    __tablename__ = 'handoff_staff'
+    __table_args__ = (
+        UniqueConstraint('business_id', 'email', name='uq_handoff_staff_business_email'),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('businesses.id', ondelete='CASCADE'), index=True, nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    email: Mapped[str] = mapped_column(String(320), nullable=False)
+    role: Mapped[str] = mapped_column(String(80), default='staff', nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class HandoffRequest(Base):
+    __tablename__ = 'handoff_requests'
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'assigned', 'in_progress', 'resolved', 'rejected', 'closed')",
+            name='ck_handoff_requests_status',
+        ),
+        CheckConstraint(
+            "priority IN ('low', 'normal', 'high', 'urgent')",
+            name='ck_handoff_requests_priority',
+        ),
+        Index('ix_handoff_requests_business_status_created', 'business_id', 'status', 'created_at'),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('businesses.id', ondelete='CASCADE'), index=True, nullable=False
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('voice_sessions.id', ondelete='SET NULL'), nullable=True
+    )
+    customer_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('customers.id', ondelete='SET NULL'), nullable=True
+    )
+    assigned_staff_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('handoff_staff.id', ondelete='SET NULL'), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(20), default='pending', nullable=False)
+    priority: Mapped[str] = mapped_column(String(20), default='normal', nullable=False)
+    subject: Mapped[str] = mapped_column(String(240), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
+
+
+class HandoffHistory(Base):
+    __tablename__ = 'handoff_history'
+    __table_args__ = (
+        Index('ix_handoff_history_request_created', 'handoff_request_id', 'created_at'),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('businesses.id', ondelete='CASCADE'), index=True, nullable=False
+    )
+    handoff_request_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('handoff_requests.id', ondelete='CASCADE'), index=True, nullable=False
+    )
+    actor_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('users.id', ondelete='SET NULL'), nullable=True
+    )
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class InAppNotification(Base):
+    __tablename__ = 'in_app_notifications'
+    __table_args__ = (
+        Index('ix_in_app_notifications_business_created', 'business_id', 'created_at'),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('businesses.id', ondelete='CASCADE'), index=True, nullable=False
+    )
+    staff_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('handoff_staff.id', ondelete='CASCADE'), nullable=True
+    )
+    handoff_request_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('handoff_requests.id', ondelete='CASCADE'), nullable=True
+    )
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class VoiceUsageEvent(Base):
+    __tablename__ = 'voice_usage_events'
+    __table_args__ = (
+        Index('ix_voice_usage_business_created', 'business_id', 'created_at'),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('businesses.id', ondelete='CASCADE'), index=True, nullable=False
+    )
+    session_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey('voice_sessions.id', ondelete='SET NULL'), nullable=True
+    )
+    provider: Mapped[str] = mapped_column(String(40), nullable=False)
+    operation: Mapped[str] = mapped_column(String(40), nullable=False)
+    input_units: Mapped[int] = mapped_column(default=0, nullable=False)
+    output_units: Mapped[int] = mapped_column(default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class UsagePeriod(Base):
+    __tablename__ = 'usage_periods'
+    __table_args__ = (
+        UniqueConstraint('business_id', 'period_start', name='uq_usage_period_business_start'),
+        Index('ix_usage_period_business_start', 'business_id', 'period_start'),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    business_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey('businesses.id', ondelete='CASCADE'), index=True, nullable=False
+    )
+    period_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    period_end: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ai_requests: Mapped[int] = mapped_column(default=0, nullable=False)
+    receptionist_sessions: Mapped[int] = mapped_column(default=0, nullable=False)
+    tokens: Mapped[int] = mapped_column(default=0, nullable=False)
+    audio_seconds: Mapped[int] = mapped_column(default=0, nullable=False)
+    stt_seconds: Mapped[int] = mapped_column(default=0, nullable=False)
+    tts_seconds: Mapped[int] = mapped_column(default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
+    )
 
 
 class FAQ(Base):

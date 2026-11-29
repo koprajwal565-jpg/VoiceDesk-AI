@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" role="img" aria-labelledby="title desc">
+  <title id="title">VoiceDesk AI local deployment architecture</title>
+  <desc id="desc">For local development, a browser loads the separately run Vite frontend, which calls the separately run FastAPI process. Docker Compose provides PostgreSQL, Redis, and Mailpit. LocalAI is optional. Production hosting and telephony are not configured.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#6c8193"/>
+    </marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#173047}
+      .title{font-size:27px;font-weight:700}
+      .sub{font-size:14px;fill:#52697d}
+      .head{font-size:16px;font-weight:700}
+      .body{font-size:13px;fill:#425a6e}
+      .node{fill:#fff;stroke:#cbd8e2;stroke-width:1.5}
+      .blue{fill:#edf5fa;stroke:#7ca6bf}
+      .teal{fill:#e9f6f4;stroke:#55a69c}
+      .planned{fill:#fff;stroke:#aab8c5;stroke-dasharray:6 5}
+      .edge{fill:none;stroke:#6c8193;stroke-width:2;marker-end:url(#arrow)}
+      .dashed{stroke-dasharray:7 6}
+    </style>
+  </defs>
+  <rect width="1200" height="680" rx="20" fill="#f6f9fb"/>
+  <text class="title" x="48" y="52">VoiceDesk AI | Local deployment topology</text>
+  <text class="sub" x="48" y="78">Development processes are separate from Docker Compose services</text>
+
+  <path class="edge" d="M245 210 H330"/>
+  <path class="edge" d="M560 210 H640"/>
+  <path class="edge" d="M850 195 C900 195 890 185 930 185"/>
+  <path class="edge" d="M850 220 C905 220 885 325 930 325"/>
+  <path class="edge" d="M850 245 C900 245 890 465 930 465"/>
+  <path class="edge dashed" d="M740 295 V390"/>
+  <path class="edge dashed" d="M245 485 C410 485 500 300 640 260"/>
+
+  <rect class="node blue" x="55" y="160" width="190" height="100" rx="14"/>
+  <text class="head" x="80" y="199">Browser</text>
+  <text class="body" x="80" y="225">http://localhost:5173</text>
+
+  <rect class="node blue" x="330" y="160" width="230" height="100" rx="14"/>
+  <text class="head" x="355" y="199">Vite frontend</text>
+  <text class="body" x="355" y="225">Run separately with npm</text>
+
+  <rect class="node teal" x="640" y="145" width="210" height="150" rx="14"/>
+  <text class="head" x="665" y="185">FastAPI process</text>
+  <text class="body" x="665" y="212">Run separately with Uvicorn</text>
+  <text class="body" x="665" y="236">Local API: port 8000</text>
+  <text class="body" x="665" y="260">HTTPS required in production</text>
+
+  <rect class="node planned" x="640" y="390" width="210" height="90" rx="14"/>
+  <text class="head" x="665" y="428">Optional LocalAI</text>
+  <text class="body" x="665" y="453">Opt-in; model not supplied</text>
+
+  <rect x="905" y="105" width="245" height="430" rx="18" fill="#eef3f6" stroke="#b6c5cf" stroke-dasharray="7 5"/>
+  <text class="head" x="930" y="135">Docker Compose</text>
+
+  <rect class="node" x="930" y="155" width="195" height="75" rx="12"/>
+  <text class="head" x="952" y="188">PostgreSQL 16</text>
+  <text class="body" x="952" y="211">Persistent compose volume</text>
+
+  <rect class="node" x="930" y="290" width="195" height="75" rx="12"/>
+  <text class="head" x="952" y="323">Redis 7</text>
+  <text class="body" x="952" y="346">Auth rate limits</text>
+
+  <rect class="node" x="930" y="430" width="195" height="75" rx="12"/>
+  <text class="head" x="952" y="463">Mailpit</text>
+  <text class="body" x="952" y="486">Local SMTP and inbox UI</text>
+
+  <rect class="node planned" x="55" y="430" width="300" height="110" rx="14"/>
+  <text class="head" x="80" y="470">Not configured for production</text>
+  <text class="body" x="80" y="497">Hosting, TLS edge, monitoring, phone provider</text>
+  <text class="body" x="80" y="519">No frontend/API Docker services or Dockerfile</text>
+
+  <text class="sub" x="48" y="620">Compose defines supporting services only; use secure secrets, backups, monitoring, and TLS for any production design.</text>
+</svg>

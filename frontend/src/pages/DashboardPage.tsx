@@ -46,6 +46,9 @@ export function DashboardPage() {
   const [businessTimeZone, setBusinessTimeZone] = useState('UTC')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [analytics, setAnalytics] = useState<Awaited<ReturnType<typeof businessApi.getAnalyticsSummary>> | null>(null)
+  const [usage, setUsage] = useState<Awaited<ReturnType<typeof businessApi.getUsage>> | null>(null)
+  const [usageHistory, setUsageHistory] = useState<Awaited<ReturnType<typeof businessApi.getUsageHistory>>>([])
 
   const loadAppointments = useCallback(async () => {
     setError('')
@@ -67,9 +70,15 @@ export function DashboardPage() {
     void Promise.all([
       businessApi.listAppointments({ starts_after: new Date().toISOString(), limit: 5 }),
       businessApi.getProfile(),
-    ]).then(([rows, profile]) => {
+      businessApi.getAnalyticsSummary(),
+      businessApi.getUsage(),
+      businessApi.getUsageHistory(),
+    ]).then(([rows, profile, summary, usageSummary, history]) => {
       setAppointments(rows)
       setBusinessTimeZone(profile.timezone)
+      setAnalytics(summary)
+      setUsage(usageSummary)
+      setUsageHistory(history)
     }).catch((reason: unknown) => {
       setError(errorText(reason))
     }).finally(() => {
@@ -79,6 +88,28 @@ export function DashboardPage() {
 
   if (section) {
     const SectionIcon = section.icon
+    if (sectionKey === 'analytics') {
+      return (
+        <section className="workspace-page">
+          <ModuleHeader title="Analytics" description="Live counts from your business workspace. No sample metrics are displayed." />
+          {error && <ModuleNotice kind="error">{error}</ModuleNotice>}
+          {!analytics ? <ModuleLoading label="Loading analytics…" /> : <div className="overview-quick-actions">
+            {[
+              ['Customers', analytics.total_customers],
+              ['Appointments', analytics.total_appointments],
+              ['Upcoming', analytics.upcoming_appointments],
+              ['Completed', analytics.completed_appointments],
+              ['Cancelled', analytics.cancelled_appointments],
+              ['Receptionist sessions', analytics.receptionist_sessions],
+              ['Human handoffs', analytics.human_handoffs],
+              ['Unresolved handoffs', analytics.unresolved_handoffs],
+              ['Usage input units', analytics.usage_input_units],
+              ['Usage output units', analytics.usage_output_units],
+            ].map(([label, value]) => <ModuleCard key={label as string}><strong>{label}</strong><h2>{value}</h2></ModuleCard>)}
+          </div>}
+        </section>
+      )
+    }
     return (
       <section className="workspace-page">
         <ModuleHeader title={section.title} description={section.description} />
@@ -109,6 +140,30 @@ export function DashboardPage() {
       </div>
 
       <div className="overview-panels phase-four-overview">
+        {usage && (
+          <ModuleCard className="activity-card">
+            <div className="card-heading"><div><h2>Monthly usage</h2><p>{usage.plan} plan · resets {new Date(usage.period_end).toLocaleDateString()}</p></div></div>
+            <div className="workspace-status-list">
+              {([
+                ['AI requests', 'ai_requests'],
+                ['Receptionist sessions', 'receptionist_sessions'],
+                ['Tokens', 'tokens'],
+                ['Audio seconds', 'audio_seconds'],
+                ['STT seconds', 'stt_seconds'],
+                ['TTS seconds', 'tts_seconds'],
+              ] as const).map(([label, key]) => (
+                <div key={key}><span className={usage.remaining[key] === 0 ? 'status-dot coming' : 'status-dot available'} /><span><strong>{label}</strong><small>{usage.usage[key].toLocaleString()} used · {usage.remaining[key].toLocaleString()} remaining</small></span></div>
+              ))}
+            </div>
+            {usageHistory.length > 0 && (
+              <div className="workspace-status-list">
+                {usageHistory.slice(0, 5).map((item) => (
+                  <div key={item.id}><span className="status-dot available" /><span><strong>{item.operation} · {item.provider}</strong><small>{item.input_units} input · {item.output_units} output · {new Date(item.created_at).toLocaleString()}</small></span></div>
+                ))}
+              </div>
+            )}
+          </ModuleCard>
+        )}
         <ModuleCard className="activity-card">
           <div className="card-heading">
             <div><h2>Upcoming appointments</h2><p>Real bookings in your business timezone</p></div>

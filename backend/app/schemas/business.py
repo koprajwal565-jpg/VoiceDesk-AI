@@ -103,6 +103,7 @@ class BusinessResponse(BaseModel):
     address: str | None
     timezone: str
     working_hours: dict
+    plan: str = 'free'
 
 
 class ReceptionistUpdate(BaseModel):

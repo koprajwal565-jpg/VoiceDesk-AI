@@ -67,7 +67,7 @@ describe('mock voice receptionist', () => {
     const user = userEvent.setup()
     renderPage(<VoiceReceptionistPage />)
 
-    expect(screen.getByText(/audio is not recorded, transcribed, uploaded, or spoken/i)).toBeInTheDocument()
+    expect(screen.getByText(/audio mode is available only when STT\/TTS providers are explicitly configured/i)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /start mock call/i }))
     expect(start).toHaveBeenCalledOnce()
 

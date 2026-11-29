@@ -67,10 +67,11 @@ def is_slot_available(
     business: Business,
     starts_at: datetime,
     ends_at: datetime,
+    exclude_id: UUID | None = None,
 ) -> bool:
     return (
         starts_at > datetime.now(starts_at.tzinfo)
         and ends_at > starts_at
         and is_within_business_hours(business, starts_at, ends_at)
-        and not has_appointment_overlap(db, business.id, starts_at, ends_at)
+        and not has_appointment_overlap(db, business.id, starts_at, ends_at, exclude_id)
     )

@@ -37,7 +37,7 @@ def postgres_client():
     with engine.connect() as connection:
         assert connection.scalar(text('SELECT current_database()')) == 'voicedesk_test'
         migration = connection.scalar(text('SELECT version_num FROM alembic_version'))
-        assert migration == '20261105_03', 'Apply all Alembic migrations before integration testing'
+        assert migration == '20261124_08', 'Apply all Alembic migrations before integration testing'
 
     def override_get_db():
         db = session_factory()
@@ -205,6 +205,29 @@ def test_postgres_auth_crud_tenant_isolation_and_client_restart(postgres_client,
         )
         assert voice_end.status_code == 200
         assert voice_end.json()['status'] == 'ended'
+        handoff = client.post(
+            '/api/v1/handoffs',
+            headers=headers(token_a),
+            json={
+                'subject': 'PostgreSQL handoff',
+                'reason': 'Integration tenant-isolation check',
+                'priority': 'high',
+                'customer_id': customer_id,
+            },
+        )
+        assert handoff.status_code == 201
+        handoff_id = handoff.json()['id']
+        assert client.get(
+            f'/api/v1/handoffs/{handoff_id}',
+            headers=headers(token_b),
+        ).status_code == 404
+        assert len(client.get('/api/v1/handoffs/notifications', headers=headers(token_a)).json()) >= 1
+        usage = client.get('/api/v1/usage/current', headers=headers(token_a))
+        assert usage.status_code == 200
+        assert usage.json()['plan'] == 'free'
+        analytics = client.get('/api/v1/analytics/summary', headers=headers(token_a))
+        assert analytics.status_code == 200
+        assert analytics.json()['human_handoffs'] >= 1
         assert client.get(
             f'/api/v1/knowledge/faqs/{faq_id}',
             headers=headers(token_b),

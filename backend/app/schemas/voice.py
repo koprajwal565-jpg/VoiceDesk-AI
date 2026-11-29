@@ -56,3 +56,10 @@ class VoiceTurnResponse(BaseModel):
     user_message: VoiceMessageResponse
     assistant_message: VoiceMessageResponse
     human_handoff: bool
+
+
+class VoiceAudioTurnResponse(VoiceTurnResponse):
+    transcript: str
+    audio_base64: str | None = None
+    audio_content_type: str | None = None
+    speech_available: bool = False

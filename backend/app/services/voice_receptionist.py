@@ -14,8 +14,11 @@ from app.models import (
     ReceptionistSettings,
     VoiceMessage,
     VoiceSession,
+    VoiceUsageEvent,
 )
+from app.models import HandoffHistory, HandoffRequest, InAppNotification
 from app.services.appointment_tools import is_slot_available, lock_business
+from app.services.usage import reserve_usage
 from app.services.voice_providers import (
     AssistantTurn,
     LanguageModelProvider,
@@ -73,6 +76,7 @@ def get_scoped_session(db: Session, business_id: UUID, session_id: UUID) -> Voic
 
 
 def create_session(db: Session, business: Business) -> VoiceSession:
+    reserve_usage(db, business, receptionist_sessions=1)
     receptionist = db.scalar(
         select(ReceptionistSettings).where(ReceptionistSettings.business_id == business.id)
     )
@@ -126,6 +130,12 @@ def process_message(
     session: VoiceSession,
     content: str,
 ) -> tuple[VoiceMessage, VoiceMessage, bool]:
+    reserve_usage(
+        db,
+        business,
+        ai_requests=1,
+        tokens=max(1, len(content.strip()) // 4),
+    )
     user_message = VoiceMessage(
         session_id=session.id,
         business_id=business.id,
@@ -146,6 +156,16 @@ def process_message(
         turn = language_model_provider.respond(
             content,
             VoicePrompt(business, receptionist, faqs, dict(session.workflow_state or {})),
+        )
+        db.add(
+            VoiceUsageEvent(
+                business_id=business.id,
+                session_id=session.id,
+                provider=settings.voice_llm_provider,
+                operation='chat',
+                input_units=len(content),
+                output_units=len(turn.text),
+            )
         )
     except (TimeoutError, VoiceProviderUnavailable):
         return _interrupt_for_provider_failure(db, session, user_message)
@@ -338,13 +358,31 @@ def _apply_receptionist_turn(
         else:
             customer.notes = f'{customer.notes or ""}\nVoice follow-up requested: {purpose}'.strip()
         session.customer_id = customer.id
+        handoff_id = _create_handoff_request(
+            db,
+            business,
+            session,
+            customer.id,
+            'Customer follow-up requested',
+            purpose,
+        )
+        state['handoff_request_id'] = handoff_id
         state.pop('collecting_contact', None)
         session.workflow_state = state
         return (
-            'Your contact details and follow-up request are saved for this business. Live staff notifications are not configured in this mock.',
+            'Your contact details and follow-up request are saved for this business team.',
             False,
         )
     elif turn.human_handoff:
+        handoff_id = _create_handoff_request(
+            db,
+            business,
+            session,
+            session.customer_id,
+            'Human follow-up requested',
+            turn.text,
+        )
+        state['handoff_request_id'] = handoff_id
         state['human_handoff_requested'] = True
         session.workflow_state = state
         return (
@@ -357,6 +395,46 @@ def _apply_receptionist_turn(
             False,
         )
     return turn.text, turn.human_handoff
+
+
+def _create_handoff_request(
+    db: Session,
+    business: Business,
+    session: VoiceSession,
+    customer_id: UUID | None,
+    subject: str,
+    reason: str,
+) -> str:
+    existing = (session.workflow_state or {}).get('handoff_request_id')
+    if isinstance(existing, str):
+        return existing
+    handoff = HandoffRequest(
+        business_id=business.id,
+        session_id=session.id,
+        customer_id=customer_id,
+        subject=subject[:240],
+        reason=reason[:4000],
+        priority='normal',
+    )
+    db.add(handoff)
+    db.flush()
+    db.add(
+        HandoffHistory(
+            business_id=business.id,
+            handoff_request_id=handoff.id,
+            event_type='created',
+            details={'source': 'voice_session'},
+        )
+    )
+    db.add(
+        InAppNotification(
+            business_id=business.id,
+            handoff_request_id=handoff.id,
+            title='New voice handoff request',
+            body=handoff.subject,
+        )
+    )
+    return str(handoff.id)
 
 
 def _unverified_answer(business: Business) -> str:

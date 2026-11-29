@@ -14,6 +14,7 @@ export type BusinessProfile = {
   address: string | null
   timezone: string
   working_hours: Record<string, DaySchedule>
+  plan?: 'free' | 'starter' | 'professional' | 'business'
 }
 
 export type ReceptionistSettings = {

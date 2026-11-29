@@ -89,3 +89,43 @@ class AppointmentResponse(BaseModel):
     notes: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class AppointmentAuditResponse(BaseModel):
+    id: UUID
+    appointment_id: UUID
+    action: str
+    actor_user_id: UUID | None
+    idempotency_key: str
+    details: dict
+    created_at: datetime
+
+
+class AppointmentCancelRequest(BaseModel):
+    customer_id: UUID
+    customer_phone: str = Field(min_length=7, max_length=40)
+    confirmation: Literal[True]
+    idempotency_key: str = Field(min_length=8, max_length=120)
+
+    @field_validator('customer_phone', 'idempotency_key')
+    @classmethod
+    def normalize_request_text(cls, value: str) -> str:
+        return value.strip()
+
+
+class AppointmentRescheduleRequest(AppointmentCancelRequest):
+    starts_at: datetime
+    ends_at: datetime
+
+    @field_validator('starts_at', 'ends_at')
+    @classmethod
+    def require_timezone(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError('Appointment times must include a timezone')
+        return value
+
+    @model_validator(mode='after')
+    def validate_interval(self) -> Self:
+        if self.ends_at <= self.starts_at:
+            raise ValueError('Appointment end must be after its start')
+        return self

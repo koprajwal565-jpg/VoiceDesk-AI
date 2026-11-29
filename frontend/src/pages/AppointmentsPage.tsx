@@ -19,6 +19,7 @@ const defaultValues: AppointmentValues = { customer_id: '', service: '', starts_
 const statuses: AppointmentStatus[] = ['pending', 'confirmed', 'rescheduled', 'completed', 'cancelled']
 const pageSize = 25
 const errorText = (error: unknown) => error instanceof ApiError ? error.message : error instanceof Error && error.name === 'RangeError' ? error.message : 'Unable to reach the server. Check your connection and try again.'
+const operationKey = (action: string, id: string) => `${action}-${id}-${crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`}`
 
 function localDateTime(value: string, timeZone: string) {
   const date = new Date(value)
@@ -181,7 +182,23 @@ export function AppointmentsPage() {
         ends_at: businessTimeToIso(values.ends_at, businessTimeZone),
         notes: values.notes.trim() || null,
       }
-      if (editing) await businessApi.updateAppointment(editing.id, payload)
+      if (editing) {
+        const customer = customers.find((item) => item.id === editing.customer_id)
+        const timesChanged = new Date(editing.starts_at).getTime() !== new Date(payload.starts_at).getTime()
+          || new Date(editing.ends_at).getTime() !== new Date(payload.ends_at).getTime()
+        if (timesChanged) {
+          if (!customer?.phone) throw new Error('A customer phone number is required to verify a reschedule.')
+          await businessApi.rescheduleAppointment(editing.id, {
+            customer_id: editing.customer_id,
+            customer_phone: customer.phone,
+            confirmation: true,
+            idempotency_key: operationKey('reschedule', editing.id),
+            starts_at: payload.starts_at,
+            ends_at: payload.ends_at,
+          })
+        }
+        await businessApi.updateAppointment(editing.id, payload)
+      }
       else await businessApi.createAppointment(payload)
       setAdding(false)
       notify(editing ? 'Appointment updated.' : 'Appointment created.')
@@ -209,7 +226,16 @@ export function AppointmentsPage() {
     setBusy(true)
     setError('')
     try {
-      if (type === 'cancel') await businessApi.cancelAppointment(appointment.id)
+      if (type === 'cancel') {
+        const customer = customers.find((item) => item.id === appointment.customer_id)
+        if (!customer?.phone) throw new Error('A customer phone number is required to verify cancellation.')
+        await businessApi.cancelAppointment(appointment.id, {
+          customer_id: appointment.customer_id,
+          customer_phone: customer.phone,
+          confirmation: true,
+          idempotency_key: operationKey('cancel', appointment.id),
+        })
+      }
       else await businessApi.deleteAppointment(appointment.id)
       setConfirmation(null)
       notify(type === 'cancel' ? 'Appointment cancelled.' : 'Appointment deleted.')

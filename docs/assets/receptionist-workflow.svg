@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">VoiceDesk AI text mock receptionist workflow</title>
+  <desc id="desc">A typed message is validated against the authenticated tenant and handled by a deterministic mock workflow. Saved FAQs can be returned. Appointment requests require a separate confirmation and fresh availability check. Messages and follow-up flags are persisted. Audio and telephony are not connected.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#6c8193"/>
+    </marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#173047}
+      .title{font-size:27px;font-weight:700}
+      .sub{font-size:14px;fill:#52697d}
+      .head{font-size:16px;font-weight:700}
+      .body{font-size:13px;fill:#425a6e}
+      .node{fill:#fff;stroke:#cbd8e2;stroke-width:1.5}
+      .main{fill:#e9f6f4;stroke:#55a69c}
+      .blue{fill:#edf5fa;stroke:#7ca6bf}
+      .gold{fill:#fbf5e6;stroke:#d2ae56}
+      .planned{fill:#fff;stroke:#aab8c5;stroke-dasharray:6 5}
+      .edge{fill:none;stroke:#6c8193;stroke-width:2;marker-end:url(#arrow)}
+      .dashed{stroke-dasharray:7 6}
+    </style>
+  </defs>
+  <rect width="1200" height="720" rx="20" fill="#f6f9fb"/>
+  <text class="title" x="48" y="52">VoiceDesk AI | Text mock receptionist</text>
+  <text class="sub" x="48" y="78">A persisted typed-message workflow; not a live voice or telephony system</text>
+
+  <path class="edge" d="M230 180 H315"/>
+  <path class="edge" d="M545 180 H620"/>
+  <path class="edge" d="M835 180 C900 180 890 120 945 120"/>
+  <path class="edge" d="M835 180 C900 180 890 250 945 250"/>
+  <path class="edge" d="M1050 295 V360"/>
+  <path class="edge" d="M1050 415 C1050 470 940 475 900 520"/>
+  <path class="edge" d="M1050 415 C1050 470 1110 470 1110 520"/>
+  <path class="edge" d="M1050 415 V520"/>
+  <path class="edge" d="M800 575 H690"/>
+  <path class="edge" d="M150 310 V510 H330"/>
+  <path class="edge dashed" d="M175 260 V385 H405"/>
+
+  <rect class="node blue" x="45" y="135" width="185" height="90" rx="14"/>
+  <text class="head" x="70" y="173">Caller types</text>
+  <text class="body" x="70" y="198">A text message</text>
+
+  <rect class="node" x="315" y="135" width="230" height="90" rx="14"/>
+  <text class="head" x="340" y="173">Validate request</text>
+  <text class="body" x="340" y="198">User, tenant, session</text>
+
+  <rect class="node main" x="620" y="135" width="215" height="90" rx="14"/>
+  <text class="head" x="645" y="173">Mock workflow</text>
+  <text class="body" x="645" y="198">Deterministic by default</text>
+
+  <rect class="node" x="945" y="80" width="210" height="90" rx="14"/>
+  <text class="head" x="970" y="118">FAQ request</text>
+  <text class="body" x="970" y="143">Use this business's saved FAQ</text>
+
+  <rect class="node gold" x="945" y="205" width="210" height="90" rx="14"/>
+  <text class="head" x="970" y="243">Booking request</text>
+  <text class="body" x="970" y="268">Check details and availability</text>
+
+  <polygon class="node" points="1050,350 1150,390 1050,430 950,390"/>
+  <text class="head" x="1015" y="386">Confirm?</text>
+  <text class="body" x="1015" y="406">Explicit reply</text>
+
+  <rect class="node gold" x="800" y="510" width="210" height="90" rx="14"/>
+  <text class="head" x="825" y="548">Recheck and save</text>
+  <text class="body" x="825" y="573">Only if still available</text>
+
+  <rect class="node" x="1015" y="510" width="180" height="90" rx="14"/>
+  <text class="head" x="1040" y="548">Clarify</text>
+  <text class="body" x="1040" y="573">No false completion</text>
+
+  <rect class="node main" x="330" y="510" width="360" height="90" rx="14"/>
+  <text class="head" x="355" y="548">Persist session state</text>
+  <text class="body" x="355" y="573">Messages, summary, optional follow-up flag</text>
+
+  <rect class="node planned" x="45" y="385" width="360" height="90" rx="14"/>
+  <text class="head" x="70" y="423">Audio / telephony not connected</text>
+  <text class="body" x="70" y="448">No capture, upload, transcription, or phone transfer</text>
+
+  <text class="sub" x="48" y="650">Optional LocalAI adapters are disabled by default and do not provide a browser audio pipeline.</text>
+</svg>

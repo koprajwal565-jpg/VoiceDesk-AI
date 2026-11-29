@@ -1,3 +1,8 @@
+from datetime import datetime, timedelta
+
+from app.core.config import settings
+
+
 def register_workspace(client, email: str, business_name: str) -> str:
     response = client.post(
         '/api/v1/auth/register',
@@ -32,13 +37,14 @@ def create_customer(client, name: str = 'Alex Morgan') -> dict:
 
 
 def create_appointment(client, customer_id: str, starts_at: str = '2026-11-05T09:00:00+00:00') -> dict:
+    ends_at = (datetime.fromisoformat(starts_at) + timedelta(hours=1)).isoformat()
     response = client.post(
         '/api/v1/appointments',
         json={
             'customer_id': customer_id,
             'service': 'Initial consultation',
             'starts_at': starts_at,
-            'ends_at': '2026-11-05T10:00:00+00:00',
+            'ends_at': ends_at,
             'status': 'confirmed',
             'notes': 'Bring intake form',
         },
@@ -150,9 +156,27 @@ def test_appointment_crud_search_overlap_and_cancel(client):
     assert client.get('/api/v1/appointments?q=Follow-up').json()[0]['id'] == appointment_id
     assert client.get('/api/v1/appointments?status=unknown').status_code == 422
 
-    cancelled = client.post(f'/api/v1/appointments/{appointment_id}/cancel')
+    cancelled = client.post(
+        f'/api/v1/appointments/{appointment_id}/cancel',
+        json={
+            'customer_id': customer['id'],
+            'customer_phone': customer['phone'],
+            'confirmation': True,
+            'idempotency_key': 'cancel-appointment-test-1',
+        },
+    )
     assert cancelled.status_code == 200
     assert cancelled.json()['status'] == 'cancelled'
+    assert client.post(
+        f'/api/v1/appointments/{appointment_id}/cancel',
+        json={
+            'customer_id': customer['id'],
+            'customer_phone': customer['phone'],
+            'confirmation': True,
+            'idempotency_key': 'cancel-appointment-test-1',
+        },
+    ).json()['status'] == 'cancelled'
+    assert len(client.get(f'/api/v1/appointments/{appointment_id}/audit').json()) == 1
     assert client.get(f'/api/v1/appointments/{appointment_id}').status_code == 200
     assert client.delete(f'/api/v1/appointments/{appointment_id}').status_code == 204
 
@@ -175,6 +199,129 @@ def test_faq_crud_and_search(client):
     assert updated.json()['answer'].startswith('Weekdays')
     assert client.delete(f'/api/v1/knowledge/faqs/{faq_id}').status_code == 204
     assert client.get('/api/v1/knowledge/faqs').json() == []
+
+
+def test_guarded_reschedule_verifies_identity_availability_and_audit(client):
+    token = register_workspace(client, 'reschedule@example.com', 'Reschedule Clinic')
+    auth(client, token)
+    assert client.put(
+        '/api/v1/business',
+        json={
+            'timezone': 'UTC',
+            'working_hours': {
+                'monday': {'closed': False, 'open': '08:00', 'close': '18:00'},
+                'tuesday': {'closed': False, 'open': '08:00', 'close': '18:00'},
+            },
+        },
+    ).status_code == 200
+    customer = create_customer(client)
+    appointment = create_appointment(client, customer['id'], '2027-01-04T09:00:00+00:00')
+    request = {
+        'customer_id': customer['id'],
+        'customer_phone': customer['phone'],
+        'confirmation': True,
+        'idempotency_key': 'reschedule-appointment-test-1',
+        'starts_at': '2027-01-04T11:00:00+00:00',
+        'ends_at': '2027-01-04T12:00:00+00:00',
+    }
+    changed = client.post(f"/api/v1/appointments/{appointment['id']}/reschedule", json=request)
+    assert changed.status_code == 200
+    assert changed.json()['status'] == 'rescheduled'
+    assert client.post(f"/api/v1/appointments/{appointment['id']}/reschedule", json=request).json()['status'] == 'rescheduled'
+    wrong_identity = {**request, 'idempotency_key': 'reschedule-appointment-test-2', 'customer_phone': '+1 555 9999'}
+    assert client.post(f"/api/v1/appointments/{appointment['id']}/reschedule", json=wrong_identity).status_code == 403
+    conflicting = create_appointment(client, customer['id'], '2027-01-04T13:00:00+00:00')
+    conflict_request = {
+        **request,
+        'idempotency_key': 'reschedule-appointment-test-3',
+        'starts_at': '2027-01-04T13:30:00+00:00',
+        'ends_at': '2027-01-04T14:30:00+00:00',
+    }
+    assert client.post(f"/api/v1/appointments/{appointment['id']}/reschedule", json=conflict_request).status_code == 409
+    assert client.get(f"/api/v1/appointments/{conflicting['id']}/audit").json() == []
+
+
+def test_handoff_workflow_is_tenant_scoped_and_audited(client):
+    token = register_workspace(client, 'handoff@example.com', 'Handoff Clinic')
+    auth(client, token)
+    customer = create_customer(client)
+    staff = client.post(
+        '/api/v1/handoffs/staff',
+        json={'name': 'Front Desk', 'email': 'frontdesk@example.com', 'role': 'coordinator'},
+    )
+    assert staff.status_code == 201
+    staff_id = staff.json()['id']
+    handoff = client.post(
+        '/api/v1/handoffs',
+        json={
+            'subject': 'Caller needs a specialist',
+            'reason': 'The caller asked for a staff member.',
+            'priority': 'high',
+            'customer_id': customer['id'],
+        },
+    )
+    assert handoff.status_code == 201
+    handoff_id = handoff.json()['id']
+    assert handoff.json()['status'] == 'pending'
+    notifications = client.get('/api/v1/handoffs/notifications')
+    assert notifications.status_code == 200
+    assert len(notifications.json()) == 1
+    read = client.patch(f"/api/v1/handoffs/notifications/{notifications.json()[0]['id']}/read")
+    assert read.status_code == 200
+    assert read.json()['read_at'] is not None
+    assigned = client.patch(
+        f'/api/v1/handoffs/{handoff_id}',
+        json={'assigned_staff_id': staff_id, 'status': 'in_progress'},
+    )
+    assert assigned.status_code == 200
+    assert assigned.json()['status'] == 'in_progress'
+    unassigned = client.patch(
+        f'/api/v1/handoffs/{handoff_id}',
+        json={'assigned_staff_id': None},
+    )
+    assert unassigned.status_code == 200
+    assert unassigned.json()['assigned_staff_id'] is None
+    history = client.get(f'/api/v1/handoffs/{handoff_id}/history')
+    assert history.status_code == 200
+    assert [event['event_type'] for event in history.json()] == [
+        'created', 'assigned', 'status_changed', 'unassigned',
+    ]
+    rejected = client.patch(
+        f'/api/v1/handoffs/{handoff_id}',
+        json={'status': 'rejected'},
+    )
+    assert rejected.status_code == 200
+    assert rejected.json()['status'] == 'rejected'
+
+    second_token = register_workspace(client, 'handoff-other@example.com', 'Other Clinic')
+    auth(client, second_token)
+    assert client.get(f'/api/v1/handoffs/{handoff_id}').status_code == 404
+    assert client.patch(f'/api/v1/handoffs/{handoff_id}', json={'status': 'closed'}).status_code == 404
+    assert client.get('/api/v1/handoffs').json() == []
+
+
+def test_usage_snapshot_and_limit_enforcement(client, monkeypatch):
+    token = register_workspace(client, 'usage@example.com', 'Usage Clinic')
+    auth(client, token)
+    snapshot = client.get('/api/v1/usage/current')
+    assert snapshot.status_code == 200
+    assert snapshot.json()['plan'] == 'free'
+    assert snapshot.json()['remaining']['ai_requests'] > 0
+
+    monkeypatch.setitem(settings.__dict__, 'usage_plan_limits', {
+        'free': {'ai_requests': 0, 'tokens': 0, 'audio_seconds': 0, 'stt_seconds': 0, 'tts_seconds': 0},
+        'starter': {'ai_requests': 1000, 'tokens': 1000000, 'audio_seconds': 6000, 'stt_seconds': 6000, 'tts_seconds': 6000},
+        'professional': {'ai_requests': 5000, 'tokens': 5000000, 'audio_seconds': 30000, 'stt_seconds': 30000, 'tts_seconds': 30000},
+        'business': {'ai_requests': 20000, 'tokens': 20000000, 'audio_seconds': 120000, 'stt_seconds': 120000, 'tts_seconds': 120000},
+    })
+    session = client.post('/api/v1/voice/sessions')
+    assert session.status_code == 201
+    blocked = client.post(
+        f"/api/v1/voice/sessions/{session.json()['id']}/messages",
+        json={'content': 'What are your office hours?'},
+    )
+    assert blocked.status_code == 429
+    assert 'limit reached' in blocked.json()['detail'].lower()
 
 
 def test_business_resource_validation_rejects_empty_required_values(client):

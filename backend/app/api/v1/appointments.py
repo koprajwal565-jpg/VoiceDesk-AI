@@ -5,10 +5,19 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import get_current_business, get_db
-from app.models import Appointment, Business, Customer
-from app.schemas.appointment import ACTIVE_STATUSES, AppointmentCreate, AppointmentResponse, AppointmentStatus, AppointmentUpdate
-from app.services.appointment_tools import has_appointment_overlap, lock_business
+from app.api.dependencies import get_current_business, get_current_user, get_db
+from app.models import Appointment, AppointmentAudit, Business, Customer, User
+from app.schemas.appointment import (
+    ACTIVE_STATUSES,
+    AppointmentAuditResponse,
+    AppointmentCancelRequest,
+    AppointmentCreate,
+    AppointmentResponse,
+    AppointmentRescheduleRequest,
+    AppointmentStatus,
+    AppointmentUpdate,
+)
+from app.services.appointment_tools import has_appointment_overlap, is_slot_available, lock_business
 
 router = APIRouter(prefix='/appointments', tags=['appointments'])
 
@@ -69,6 +78,34 @@ def get_scoped_appointment(db: Session, business_id: UUID, appointment_id: UUID)
     if appointment is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail='Appointment not found')
     return appointment
+
+
+def verify_customer_identity(appointment: Appointment, customer_id: UUID, customer_phone: str) -> None:
+    if appointment.customer_id != customer_id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Appointment ownership could not be verified')
+    stored_phone = ''.join(character for character in (appointment.customer.phone or '') if character.isdigit())
+    supplied_phone = ''.join(character for character in customer_phone if character.isdigit())
+    if not stored_phone or stored_phone != supplied_phone:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail='Customer identity could not be verified')
+
+
+def existing_idempotent_result(
+    db: Session,
+    business_id: UUID,
+    appointment_id: UUID,
+    idempotency_key: str,
+) -> Appointment | None:
+    event = db.scalar(
+        select(AppointmentAudit).where(
+            AppointmentAudit.business_id == business_id,
+            AppointmentAudit.idempotency_key == idempotency_key,
+        )
+    )
+    if event is None:
+        return None
+    if event.appointment_id != appointment_id:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Idempotency key was already used')
+    return db.get(Appointment, event.appointment_id)
 
 
 @router.get('', response_model=list[AppointmentResponse])
@@ -169,14 +206,114 @@ def update_appointment(
 @router.post('/{appointment_id}/cancel', response_model=AppointmentResponse)
 def cancel_appointment(
     appointment_id: UUID,
+    payload: AppointmentCancelRequest | None = None,
     business: Business = Depends(get_current_business),
+    user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> AppointmentResponse:
     lock_business(db, business.id)
     appointment = get_scoped_appointment(db, business.id, appointment_id)
+    if payload is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail='Customer identity, confirmation, and idempotency_key are required',
+        )
+    duplicate = existing_idempotent_result(db, business.id, appointment.id, payload.idempotency_key)
+    if duplicate is not None:
+        return appointment_response(duplicate)
     if appointment.status == 'completed':
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Completed appointments cannot be cancelled')
+    if appointment.status == 'cancelled':
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Appointment is already cancelled')
+    verify_customer_identity(appointment, payload.customer_id, payload.customer_phone)
+    db.add(
+        AppointmentAudit(
+            business_id=business.id,
+            appointment_id=appointment.id,
+            actor_user_id=user.id,
+            action='cancelled',
+            idempotency_key=payload.idempotency_key,
+            details={'from_status': appointment.status, 'to_status': 'cancelled'},
+        )
+    )
     appointment.status = 'cancelled'
+    db.commit()
+    db.refresh(appointment)
+    return appointment_response(appointment)
+
+
+@router.get('/{appointment_id}/audit', response_model=list[AppointmentAuditResponse])
+def list_appointment_audit(
+    appointment_id: UUID,
+    business: Business = Depends(get_current_business),
+    db: Session = Depends(get_db),
+) -> list[AppointmentAuditResponse]:
+    appointment = get_scoped_appointment(db, business.id, appointment_id)
+    events = db.scalars(
+        select(AppointmentAudit)
+        .where(
+            AppointmentAudit.business_id == business.id,
+            AppointmentAudit.appointment_id == appointment.id,
+        )
+        .order_by(AppointmentAudit.created_at.asc())
+    ).all()
+    return [
+        AppointmentAuditResponse(
+            id=event.id,
+            appointment_id=event.appointment_id,
+            action=event.action,
+            actor_user_id=event.actor_user_id,
+            idempotency_key=event.idempotency_key,
+            details=event.details,
+            created_at=event.created_at,
+        )
+        for event in events
+    ]
+
+
+@router.post('/{appointment_id}/reschedule', response_model=AppointmentResponse)
+def reschedule_appointment(
+    appointment_id: UUID,
+    payload: AppointmentRescheduleRequest,
+    business: Business = Depends(get_current_business),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> AppointmentResponse:
+    lock_business(db, business.id)
+    appointment = get_scoped_appointment(db, business.id, appointment_id)
+    duplicate = existing_idempotent_result(db, business.id, appointment.id, payload.idempotency_key)
+    if duplicate is not None:
+        return appointment_response(duplicate)
+    if appointment.status in {'cancelled', 'completed'}:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='This appointment cannot be rescheduled')
+    verify_customer_identity(appointment, payload.customer_id, payload.customer_phone)
+    starts_at = ensure_utc(payload.starts_at)
+    ends_at = ensure_utc(payload.ends_at)
+    if not is_slot_available(db, business, starts_at, ends_at, appointment.id):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail='The requested time is unavailable or outside configured business hours',
+        )
+    db.add(
+        AppointmentAudit(
+            business_id=business.id,
+            appointment_id=appointment.id,
+            actor_user_id=user.id,
+            action='rescheduled',
+            idempotency_key=payload.idempotency_key,
+            details={
+                'from_status': appointment.status,
+                'to_status': 'rescheduled',
+                'from_starts_at': ensure_utc(appointment.starts_at).isoformat(),
+                'from_ends_at': ensure_utc(appointment.ends_at).isoformat(),
+                'to_starts_at': starts_at.isoformat(),
+                'to_ends_at': ends_at.isoformat(),
+            },
+        )
+    )
+    appointment.starts_at = starts_at
+    appointment.ends_at = ends_at
+    appointment.status = 'rescheduled'
     db.commit()
     db.refresh(appointment)
     return appointment_response(appointment)

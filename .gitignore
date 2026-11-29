@@ -1,29 +1,74 @@
-# Node / frontend
-frontend/node_modules/
-frontend/dist/
-frontend/.vite/
-frontend/.coverage/
+# Python
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
 
-# Python / backend
-backend/.venv/
-backend/__pycache__/
-backend/.pytest_cache/
-backend/.mypy_cache/
-backend/.coverage
-**/*.pyc
-**/*.pyo
-**/__pycache__/
+# Node, frontend builds, and test output
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+.vitest/
+.vitest-cache/
+test-results/
+playwright-report/
+playwright/.cache/
+**/playwright/.cache/
+**/playwright/.auth/
+blob-report/
 
-# Environment files
+# Local environment and credentials
 .env
 .env.*
 !.env.example
+.secrets/
+.aws/
+.ssh/
+.npmrc
+.pypirc
+.netrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
 
-# OS/editor files
+# Local databases and backups
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.dump.*
+*.bak
+*.backup
+*.sql.gz
+*_dump.sql
+*_backup.sql
+dump.sql
+backup.sql
+dumps/
+backups/
+
+# Logs
+*.log
+logs/
+
+# OS and editor files
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
-
-# Logs
-*.log
+*.swp
+*.swo

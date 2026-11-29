@@ -7,6 +7,7 @@ import { KnowledgePage } from './KnowledgePage'
 import { ReceptionistPage } from './ReceptionistPage'
 import { VoiceReceptionistPage } from './VoiceReceptionistPage'
 import { CallHistoryPage } from './CallHistoryPage'
+import { HandoffsPage } from './HandoffsPage'
 
 export function BusinessModulePage() {
   const section = useLocation().pathname.split('/')[2]
@@ -25,6 +26,8 @@ export function BusinessModulePage() {
       return <VoiceReceptionistPage />
     case 'call-history':
       return <CallHistoryPage />
+    case 'handoffs':
+      return <HandoffsPage />
     default:
       return <DashboardPage />
   }

@@ -24,9 +24,12 @@ export function VoiceReceptionistPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [microphoneEnabled, setMicrophoneEnabled] = useState(false)
+  const [recording, setRecording] = useState(false)
   const [muted, setMuted] = useState(true)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const streamRef = useRef<MediaStream | null>(null)
+  const recorderRef = useRef<MediaRecorder | null>(null)
+  const audioChunksRef = useRef<Blob[]>([])
   const transcriptRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -45,6 +48,7 @@ export function VoiceReceptionistPage() {
   }, [messages, busy])
 
   useEffect(() => () => {
+    recorderRef.current?.stop()
     streamRef.current?.getTracks().forEach((track) => track.stop())
   }, [])
 
@@ -120,6 +124,60 @@ export function VoiceReceptionistPage() {
     setMuted(nextMuted)
   }
 
+  const finishAudioTurn = async (blob: Blob) => {
+    if (!session || !blob.size) return
+    setBusy(true)
+    setError('')
+    try {
+      const turn = await voiceApi.sendAudio(session.id, blob)
+      setMessages((current) => [...current, turn.user_message, turn.assistant_message])
+      setSession((current) => current ? { ...current, status: turn.status } : current)
+      if (turn.audio_base64 && turn.audio_content_type) {
+        const audio = new Audio(`data:${turn.audio_content_type};base64,${turn.audio_base64}`)
+        await audio.play()
+      }
+    } catch (reason) {
+      setError(describeError(reason))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const toggleRecording = () => {
+    if (!session || !microphoneEnabled || busy) return
+    if (recorderRef.current?.state === 'recording') {
+      recorderRef.current.stop()
+      return
+    }
+    if (typeof MediaRecorder === 'undefined' || !streamRef.current) {
+      setError('Audio recording is not available in this browser. Typed conversation remains available.')
+      return
+    }
+    try {
+      const recorder = new MediaRecorder(streamRef.current)
+      audioChunksRef.current = []
+      recorder.ondataavailable = (event) => {
+        if (event.data.size) audioChunksRef.current.push(event.data)
+      }
+      recorder.onstop = () => {
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' })
+        recorderRef.current = null
+        setRecording(false)
+        void finishAudioTurn(blob)
+      }
+      recorder.onerror = () => {
+        recorderRef.current = null
+        setRecording(false)
+        setError('Audio recording failed. Typed conversation remains available.')
+      }
+      recorderRef.current = recorder
+      setRecording(true)
+      recorder.start()
+    } catch {
+      setError('Audio recording could not start. Typed conversation remains available.')
+    }
+  }
+
   const sendMessage = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!session || session.status !== 'active' || !input.trim() || busy) return
@@ -149,7 +207,7 @@ export function VoiceReceptionistPage() {
       />
       {error && <ModuleNotice kind="error">{error}</ModuleNotice>}
       <ModuleNotice kind="info">
-        Mock mode: messages are text-only. Microphone permission is optional; audio is not recorded, transcribed, uploaded, or spoken.
+        Audio mode is available only when STT/TTS providers are explicitly configured. Mock mode keeps typed conversation available and never claims audio processing.
       </ModuleNotice>
       <div className="voice-lab-grid">
         <ModuleCard className="voice-console">
@@ -159,7 +217,7 @@ export function VoiceReceptionistPage() {
           </div>
           <div className="voice-status-strip" aria-live="polite">
             <span className={active ? 'voice-status-dot active' : 'voice-status-dot'} />
-            <strong>{active ? (busy ? 'Processing text' : 'Ready for typed input') : session?.status === 'interrupted' ? 'Session interrupted' : session?.status === 'ended' ? 'Call ended' : 'Not connected'}</strong>
+            <strong>{active ? (busy ? 'Processing message' : microphoneEnabled ? 'Ready for text or audio' : 'Ready for typed input') : session?.status === 'interrupted' ? 'Session interrupted' : session?.status === 'ended' ? 'Call ended' : 'Not connected'}</strong>
             <span className="voice-duration"><Clock3 size={15} />{formatDuration(elapsedSeconds)}</span>
           </div>
           <div className="voice-transcript" ref={transcriptRef} aria-label="Conversation transcript" aria-live="polite">
@@ -195,9 +253,10 @@ export function VoiceReceptionistPage() {
               {!microphoneEnabled
                 ? <button className="button button-light" onClick={() => void enableMicrophone()}><Mic size={17} /> Check mic permission</button>
                 : <button className="button button-light" onClick={toggleMute} aria-pressed={!muted}>{muted ? <MicOff size={17} /> : <Mic size={17} />}{muted ? 'Mic muted' : 'Mute mic'}</button>}
+                {microphoneEnabled && <button className="button button-light" onClick={toggleRecording} disabled={busy} aria-pressed={recording}><Mic size={17} />{recording ? 'Stop recording' : 'Record audio'}</button>}
             </>}
           </div>
-          {microphoneEnabled && <p className="voice-mic-note">Microphone permission is enabled. Audio is not connected to speech recognition.</p>}
+          {microphoneEnabled && <p className="voice-mic-note">Microphone permission is enabled. Recording sends audio only when you choose Record audio; provider availability is reported without pretending mock mode is live voice.</p>}
         </ModuleCard>
         <aside className="voice-side-column">
           <ModuleCard className="voice-info-card">

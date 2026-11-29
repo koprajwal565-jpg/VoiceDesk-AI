@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from app.services import voice_receptionist
+from app.api.v1 import voice as voice_api
 from app.services.voice_providers import AssistantTurn
 
 
@@ -184,3 +185,33 @@ def test_voice_message_rejects_whitespace_only_input(client):
         json={'content': '   '},
     )
     assert response.status_code == 422
+
+
+def test_audio_turn_persists_transcript_and_reports_speech_availability(client, monkeypatch):
+    token = register_workspace(client, 'voice-audio@example.com', 'Voice Audio Test')
+    client.headers['Authorization'] = f'Bearer {token}'
+    session_id = client.post('/api/v1/voice/sessions').json()['id']
+
+    class SpeechToText:
+        def transcribe(self, audio, content_type):
+            assert audio == b'audio-bytes'
+            assert content_type == 'audio/webm'
+            return 'What are your hours?'
+
+    class TextToSpeech:
+        def synthesize(self, text):
+            assert text
+            return b'RIFF-audio'
+
+    monkeypatch.setattr(voice_api, 'speech_to_text_provider', SpeechToText())
+    monkeypatch.setattr(voice_api, 'text_to_speech_provider', TextToSpeech())
+    response = client.post(
+        f'/api/v1/voice/sessions/{session_id}/audio',
+        files={'audio': ('sample.webm', b'audio-bytes', 'audio/webm')},
+    )
+    assert response.status_code == 200
+    assert response.json()['transcript'] == 'What are your hours?'
+    assert response.json()['speech_available'] is True
+    assert response.json()['audio_content_type'] == 'audio/wav'
+    assert response.json()['audio_base64']
+    assert len(client.get(f'/api/v1/voice/sessions/{session_id}').json()['messages']) == 3

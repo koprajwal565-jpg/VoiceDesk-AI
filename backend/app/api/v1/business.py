@@ -26,6 +26,7 @@ def business_response(business: Business) -> BusinessResponse:
         address=business.address,
         timezone=business.timezone,
         working_hours=business.working_hours or {},
+        plan=business.plan,
     )
 
 

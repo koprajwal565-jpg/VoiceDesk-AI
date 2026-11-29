@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 650" role="img" aria-labelledby="title desc">
+  <title id="title">VoiceDesk AI system architecture</title>
+  <desc id="desc">The browser frontend calls a FastAPI service, which serves tenant-scoped business and text mock receptionist features using PostgreSQL, Redis, and local Mailpit. Optional LocalAI and planned telephony integrations are not connected by default.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#6c8193"/>
+    </marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#173047}
+      .title{font-size:27px;font-weight:700}
+      .sub{font-size:14px;fill:#52697d}
+      .head{font-size:17px;font-weight:700}
+      .body{font-size:13px;fill:#425a6e}
+      .node{fill:#fff;stroke:#cbd8e2;stroke-width:1.5}
+      .blue{fill:#edf5fa;stroke:#7ca6bf}
+      .teal{fill:#e9f6f4;stroke:#55a69c}
+      .gold{fill:#fbf5e6;stroke:#d2ae56}
+      .planned{fill:#fff;stroke:#aab8c5;stroke-dasharray:6 5}
+      .edge{fill:none;stroke:#6c8193;stroke-width:2;marker-end:url(#arrow)}
+      .dashed{stroke-dasharray:7 6}
+    </style>
+  </defs>
+  <rect width="1200" height="650" rx="20" fill="#f6f9fb"/>
+  <text class="title" x="48" y="52">VoiceDesk AI | System architecture</text>
+  <text class="sub" x="48" y="78">Current release: tenant-scoped business workspace and persisted text mock receptionist</text>
+
+  <path class="edge" d="M250 220 H320"/>
+  <path class="edge" d="M550 220 H620"/>
+  <path class="edge" d="M875 205 H935"/>
+  <path class="edge" d="M875 235 C915 235 905 350 935 350"/>
+  <path class="edge" d="M875 270 C925 270 900 505 935 505"/>
+  <path class="edge dashed" d="M740 325 V410"/>
+  <path class="edge dashed" d="M250 490 C405 490 475 300 620 280"/>
+
+  <rect class="node blue" x="50" y="165" width="200" height="110" rx="14"/>
+  <text class="head" x="75" y="205">Business owner</text>
+  <text class="body" x="75" y="231">Browser session</text>
+  <text class="body" x="75" y="251">Authenticated workspace</text>
+
+  <rect class="node blue" x="320" y="165" width="230" height="110" rx="14"/>
+  <text class="head" x="345" y="205">Web application</text>
+  <text class="body" x="345" y="231">React 19 + TypeScript</text>
+  <text class="body" x="345" y="251">REST client; no audio pipeline</text>
+
+  <rect class="node teal" x="620" y="145" width="255" height="180" rx="14"/>
+  <text class="head" x="645" y="185">FastAPI service</text>
+  <text class="body" x="645" y="213">JWT auth + business context</text>
+  <text class="body" x="645" y="237">Business / customer / booking APIs</text>
+  <text class="body" x="645" y="261">FAQ + persisted text mock service</text>
+  <text class="body" x="645" y="289">HTTPS required in production</text>
+
+  <rect class="node" x="935" y="125" width="220" height="120" rx="14"/>
+  <text class="head" x="960" y="166">PostgreSQL</text>
+  <text class="body" x="960" y="193">Application records</text>
+  <text class="body" x="960" y="215">Alembic migrations</text>
+
+  <rect class="node" x="935" y="295" width="220" height="110" rx="14"/>
+  <text class="head" x="960" y="335">Redis</text>
+  <text class="body" x="960" y="362">Atomic auth limits</text>
+  <text class="body" x="960" y="384">Readiness dependency</text>
+
+  <rect class="node" x="935" y="450" width="220" height="110" rx="14"/>
+  <text class="head" x="960" y="490">Mailpit</text>
+  <text class="body" x="960" y="517">Local SMTP capture</text>
+  <text class="body" x="960" y="539">No production mail configured</text>
+
+  <rect class="node planned" x="620" y="410" width="255" height="105" rx="14"/>
+  <text class="head" x="645" y="450">Optional LocalAI adapters</text>
+  <text class="body" x="645" y="477">Disabled by default; models required</text>
+  <text class="body" x="645" y="497">No live browser speech path</text>
+
+  <rect class="node planned" x="50" y="435" width="200" height="110" rx="14"/>
+  <text class="head" x="75" y="475">Planned only</text>
+  <text class="body" x="75" y="502">Telephony / live calls</text>
+  <text class="body" x="75" y="524">Staff notification / transfer</text>
+
+  <text class="sub" x="50" y="610">Solid lines: active application paths. Dashed lines: optional or unimplemented integrations.</text>
+</svg>

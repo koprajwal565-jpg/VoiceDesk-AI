@@ -1,12 +1,42 @@
 # Project Progress
 
+## Final production sprint (2026-11-28)
+
+- The incorrect `httpx2`-only backend dependency entry was corrected and validated alongside `httpx`.
+- The backend virtual environment was recreated with the documented Python 3.12 runtime.
+- Backend suite: 50 passed, 1 PostgreSQL integration test skipped in SQLite runs.
+- Dedicated PostgreSQL database `voicedesk_test` was created and migrated to Alembic head `20261124_08`.
+- PostgreSQL integration test: passed.
+- Frontend unit tests: 12 passed across 6 files.
+- Frontend lint: passed with no warnings.
+- Playwright Chromium workflow: passed against the real API and PostgreSQL database.
+- Handoff statuses now include `rejected`; staff assignment, priority, history, notifications and tenant isolation are implemented.
+- Receptionist session, AI, token, audio, STT and TTS limits are enforced by backend usage accounting.
+- Real LocalAI/STT/TTS provider credentials and production hosting remain external configuration tasks.
+
+## Current verified snapshot (2026-11-24)
+
+This summary supersedes contradictory early-phase assumptions below; the dated phase entries are historical checkpoints, not current environment status.
+
+- **Repository:** The local `main` branch was checked against `origin/main` before this documentation work and matched. Documentation and assets are local, uncommitted changes; no commit or push was made. `.env` was not read, overwritten, or modified and remains ignored by Git.
+- **Latest verification:** Backend tests: 46 passed, 1 PostgreSQL-only integration test skipped because `VOICEDESK_TEST_DATABASE_URL` was not set. Frontend: 12 passed across 6 files. Oxlint, the production build with an HTTPS test API origin, Python syntax checks, `pip check`, Compose config validation, and offline Alembic SQL generation passed. No backend/frontend source defect was identified in this run.
+- **Local app and screenshots:** The API and Vite frontend were started locally. Health endpoints responded, and four new genuine browser screenshots (landing, login, registration, dashboard) were captured using a synthetic account and an isolated SQLite preview database outside the repository. Together with the existing actual UI captures, `docs/assets/screenshots/` contains 16 screenshots. No real customer data, external AI, email delivery, or phone call was used.
+- **Documentation and diagrams:** README now includes setup, stack, features, API overview, status, roadmap, relative screenshot links, and diagrams. Five Mermaid sources and five corresponding SVG assets cover system architecture, application workflow, text mock receptionist, database ER, and local deployment.
+- **Production status:** Not production-ready or deployment-certified. External SMTP delivery, live audio/AI/telephony, off-host encrypted backup policy and retention, recovery objectives, centralized monitoring/alerting, and production deployment remain unverified or unconfigured. See the Phase 5 and Phase 6 notes below.
+- **Current implementation update:** Phase 8 guarded appointment cancellation/rescheduling and Phase 9 tenant-scoped human handoff are implemented. Phase 10/11 now include a provider-gated browser audio route, MediaRecorder client path, and tenant-scoped provider usage ledger; LocalAI remains disabled by default and no model was downloaded or contacted.
+- **Current verification:** Backend suite **49 passed, 1 PostgreSQL-only test skipped** because `VOICEDESK_TEST_DATABASE_URL` is not configured in this shell. Frontend suite **12 passed across 6 files**, lint and HTTPS-configured production build passed. Alembic offline SQL reaches `20261124_06`. No database, volume, `.env`, provider, or external service was modified.
+- **Latest implementation:** Added a tenant-scoped `/api/v1/analytics/summary` endpoint backed by live customer, appointment, receptionist-session, handoff, and provider-usage tables. The dashboard Analytics route now displays those real counts and explicitly avoids sample data.
+- **Latest verification:** After the analytics change, backend tests remained **49 passed, 1 skipped**; frontend tests remained **12 passed**, with lint and the HTTPS-configured production build passing. `git diff --check` passed.
+- **Implementation status on 2026-11-24:** Staff handoff UI, notification reads, monthly usage counters/limits, usage history, analytics, deployment files, PostgreSQL test guards, and Playwright harness were added. No real provider, SMTP, paid service, production database, or deployment was used.
+- **Actual final local verification:** Backend **50 passed, 1 skipped**; frontend **12 passed across 6 files**; lint passed with one non-blocking React effect warning; HTTPS production build passed; Python syntax and `pip check` passed; Docker Compose and offline Alembic SQL generation passed. PostgreSQL and Playwright are CONFIGURATION REQUIRED: `VOICEDESK_TEST_DATABASE_URL` is not set.
+
 ## Phase 1: Project Foundation and Architecture
 Status: Completed and validated
 
 ### Completed tasks
 - Inspected the workspace and confirmed it was empty.
 - Defined the product scope and SaaS architecture for VoiceDesk AI.
-- Chose the core technology stack: React + TypeScript + Vite frontend, FastAPI + SQLAlchemy backend, PostgreSQL + Redis, and Gemini/LiveKit for AI voice services.
+- Chose the core technology stack: React + TypeScript + Vite frontend, FastAPI + SQLAlchemy backend, PostgreSQL + Redis. Gemini and LiveKit appeared in early planning only; neither is integrated.
 - Created the initial project structure and environment configuration.
 - Added architecture and database design docs.
 - Scaffolded the frontend application shell and backend API skeleton.
@@ -105,7 +135,7 @@ Status: Implemented; frontend/backend automated checks and browser smoke tests p
 Status: **Local Phase 5 verification completed on 2026-11-05.** Production deployment is not approved or verified; external SMTP, backup retention/encryption, centralized monitoring, and deployment operations remain outstanding. Phase 6 mock foundation is now implemented and locally verified.
 
 ### Final local operational verification (2026-11-05)
-- **Passed — backup/restore drill:** Before database work, inspected the Compose services, running containers, named volume mounts, restart policies, and validated the Compose configuration. Confirmed the source was exactly `voicedesk_test` at Alembic revision `20261103_02`. Created a uniquely named marker record, produced a 21,119-byte custom-format `pg_dump`, verified the archive, and restored it only into `voicedesk_restore_verify_b24f0fd3d2294c0d8c56641f84086933`. The restored revision matched, all 10 public tables matched, and the marker record was present. Dropped only that drill-created restore database and marker table after successful verification. Confirmed no drill marker or restore database remained. Retained backup: `C:\Users\PRAJWAL K O\AppData\Local\VoiceDeskAI\backups\voicedesk_test-b24f0fd3d2294c0d8c56641f84086933.dump`. No existing database or volume was deleted, reset, pruned, or recreated.
+- **Passed — backup/restore drill:** Before database work, inspected the Compose services, running containers, named volume mounts, restart policies, and validated the Compose configuration. Confirmed the source was exactly `voicedesk_test` at Alembic revision `20261103_02`. Created a uniquely named marker record, produced a custom-format `pg_dump`, verified the archive, and restored it only into a drill-created verification database. The restored revision and public tables matched, and the marker record was present. Dropped only that drill-created restore database and marker table after successful verification. Confirmed no drill marker or restore database remained. The retained backup is stored outside the repository in a local application-data directory. No existing database or volume was deleted, reset, pruned, or recreated.
 - **Passed — production configuration review and fixes:** Production settings now require HTTPS `FRONTEND_ORIGIN`, secure cookies, a strong signing secret, enabled auth limiting, SMTP TLS, and PostgreSQL `sslmode=verify-ca` or `verify-full` (including `DATABASE_URL` overrides). Access/refresh/reset lifetimes are constrained. Production frontend API URLs must use HTTPS and cannot include URL credentials, query strings, or fragments. Tests cover these checks. `.env.example` documents `POSTGRES_SSLMODE`; local Mailpit configuration remains unchanged.
 - **Passed — health/logging/email review:** `/health` is liveness; `/health/ready` checks PostgreSQL and Redis when auth limiting is enabled. SMTP is deliberately not a readiness dependency; password-reset delivery errors are visible through sanitized event/type logs and a generic API response. Application error logging omits exception text/tracebacks and untrusted request paths/queries; secret-bearing settings are excluded from repr. Effective local SMTP is Mailpit at `localhost:1025`, TLS/auth disabled. No real email was sent.
 - **Passed — final backend:** `py -3.12 -m alembic current` reported `20261103_02 (head)` with `DATABASE_URL` and `VOICEDESK_TEST_DATABASE_URL` both explicitly targeting only `voicedesk_test`. Backend full suite: **33 passed**, including the PostgreSQL integration test. `py -3.12 -m pip check`: **No broken requirements found**.
@@ -308,3 +338,72 @@ Status: **Incomplete.** Phase 7 has optional self-hosted LocalAI adapter scaffol
 - **Verification iteration notes:** The first targeted backend run caught a missing `field_validator` import introduced with the input validator; it was added and the targeted tests passed. The first calendar regression test used an unsupported Testing Library `pressed` option for role `gridcell`; the assertion was corrected to check `aria-pressed` directly. Both were fixed before the final full-suite runs.
 - **Remaining unverified/blocked:** No real email, phone, SMS, payment, LocalAI, or other external provider actions were performed. No authenticated browser E2E transaction was run. Production readiness is not established. GitHub publishing should wait until the workspace is attached to a Git repository and tracked/untracked/secret-ignore state can be reviewed.
 - **Files modified:** backend business and voice schemas/tests; frontend appointment page/test, dialog, and `index.css`; `README.md`; `PROJECT_PROGRESS.md`. `.env`, credentials, databases, and Docker volumes were preserved.
+
+## Phases 8–13: Current implementation update (2026-11-24)
+
+### Phase 8 — Complete appointment operations
+Status: **Implemented and tested locally.**
+
+- Added explicit-confirmation cancellation and rescheduling request schemas.
+- Added customer ownership and normalized phone verification before either operation.
+- Added future-time, configured-business-hours, and overlap checks before rescheduling.
+- Added business-scoped idempotency keys so retries return the existing result and cannot reuse a key for another appointment.
+- Added `appointment_audit_events`, actor identity, operation details, and a tenant-scoped audit endpoint.
+- Updated the appointments UI/API client to send verified cancellation and rescheduling requests.
+- Backend appointment/business tests: **11 passed**; frontend tests: **12 passed**.
+- Existing generic appointment editing remains available for workspace staff; the dedicated cancellation/rescheduling endpoints are the guarded workflow used by the UI and receptionist operations.
+
+### Phase 9 — Human handoff
+Status: **Implemented and tested locally.**
+
+- Added tenant-scoped staff recipients, handoff requests, statuses (`pending`, `assigned`, `in_progress`, `resolved`, `closed`), and priorities (`low`, `normal`, `high`, `urgent`).
+- Added staff assignment validation, in-app notifications, handoff history, and optional SMTP notification on assignment.
+- Added tenant isolation for requests, staff, notifications, customer references, and history.
+- Voice receptionist handoff/follow-up turns now create persisted handoff requests and notifications instead of only setting a session flag.
+- Handoff workflow test passes; full backend suite is **49 passed, 1 skipped**.
+
+### Phase 10 — AI adapter integration
+Status: **Provider-gated foundation implemented; live model verification remains pending.**
+
+- Existing LocalAI-compatible adapters were preserved and reused for chat, STT, and TTS.
+- Mock providers remain the default.
+- Explicit model names and `VOICE_LOCALAI_ENABLED=true` are required before LocalAI selection.
+- Existing timeout, bounded retry, response validation, safe configuration, and privacy restrictions remain active.
+- No model was downloaded, no provider was contacted, and no paid API was used.
+- Added tenant-scoped usage events for chat, transcription, and synthesis input/output units; plan limits, billing, live model quality, and hardware verification remain incomplete.
+
+### Phase 11 — Browser voice
+Status: **Provider-gated local path implemented; end-to-end live audio remains unverified.**
+
+- Added bounded multipart audio upload with MIME and size validation.
+- Added STT → receptionist engine → optional TTS response flow.
+- Audio transcripts are persisted in the existing voice session messages.
+- Added MediaRecorder capture, microphone permission handling, playback of returned audio, and typed fallback.
+- Microphone denial, unsupported recording, provider unavailability, and network errors remain visible to the user.
+- Mock mode does not claim voice functionality; it returns a clear provider-unavailable response.
+- Browser audio test path passes with stubbed providers; no real provider or model was used.
+
+### Phase 12 — End-to-end testing
+Status: **Partially complete.**
+
+- Existing frontend tests cover registration/login UI, customer/appointment/FAQ flows, voice session UI, and API error handling with mocks.
+- Backend API tests cover tenant isolation, appointment operations, handoff workflow, voice transcripts, and provider guards.
+- Full local backend suite: **49 passed, 1 skipped**.
+- Full frontend suite: **12 passed across 6 files**; lint and production build passed.
+- Dedicated PostgreSQL/browser E2E was not run because `VOICEDESK_TEST_DATABASE_URL` is not configured in the current shell. No development database was used.
+- Playwright/browser testing against the actual running backend remains outstanding.
+
+### Phase 13 — Production preparation
+Status: **Documentation and local safeguards updated; production readiness remains incomplete.**
+
+- README and API documentation now describe guarded appointment operations, handoff endpoints, and provider-gated browser audio.
+- Existing security and tenant-isolation controls remain in place.
+- Production SMTP, encrypted off-host backups, deployment configuration, centralized monitoring, usage limits/accounting, and recovery objectives remain outstanding.
+- No deployment, GitHub push, service purchase, paid API call, real customer-data processing, or external provider action was performed.
+
+### Files modified in this update
+
+- Backend: appointment schemas/routes/tools/models, handoff schemas/routes/models/email service, voice audio route/receptionist integration, and migrations `20261124_04` and `20261124_05`.
+- Frontend: appointment guarded-operation client/UI, browser audio capture/playback path, voice types, and updated voice test.
+- Tests: appointment audit/reschedule/handoff coverage and browser-audio provider-stub coverage.
+- Documentation: `README.md`, `docs/api-documentation.md`, and this progress file.

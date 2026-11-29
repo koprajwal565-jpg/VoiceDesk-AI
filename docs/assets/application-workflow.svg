@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 620" role="img" aria-labelledby="title desc">
+  <title id="title">VoiceDesk AI application workflow</title>
+  <desc id="desc">A visitor registers or signs in, enters an authenticated workspace, and manages settings, customers, appointments, FAQs, or a text-only receptionist session.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0 0 L10 5 L0 10 Z" fill="#6c8193"/>
+    </marker>
+    <style>
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#173047}
+      .title{font-size:27px;font-weight:700}
+      .sub{font-size:14px;fill:#52697d}
+      .head{font-size:16px;font-weight:700}
+      .body{font-size:13px;fill:#425a6e}
+      .node{fill:#fff;stroke:#cbd8e2;stroke-width:1.5}
+      .start{fill:#edf5fa;stroke:#7ca6bf}
+      .main{fill:#e9f6f4;stroke:#55a69c}
+      .feature{fill:#fff;stroke:#9bb2c3}
+      .edge{fill:none;stroke:#6c8193;stroke-width:2;marker-end:url(#arrow)}
+    </style>
+  </defs>
+  <rect width="1200" height="620" rx="20" fill="#f6f9fb"/>
+  <text class="title" x="48" y="52">VoiceDesk AI | Application workflow</text>
+  <text class="sub" x="48" y="78">Account setup leads to an authenticated business workspace</text>
+
+  <path class="edge" d="M245 190 H325"/>
+  <path class="edge" d="M485 190 C535 190 535 140 590 140"/>
+  <path class="edge" d="M485 190 C535 190 535 250 590 250"/>
+  <path class="edge" d="M805 140 C850 140 850 190 900 190"/>
+  <path class="edge" d="M805 250 C850 250 850 190 900 190"/>
+  <path class="edge" d="M1010 245 V330"/>
+  <path class="edge" d="M955 375 C835 375 810 470 710 470"/>
+  <path class="edge" d="M1010 420 V470"/>
+  <path class="edge" d="M1065 375 C1095 375 1095 470 1110 470"/>
+  <path class="edge" d="M1010 420 V540 H710"/>
+
+  <rect class="node start" x="65" y="145" width="180" height="90" rx="14"/>
+  <text class="head" x="91" y="183">Visit the site</text>
+  <text class="body" x="91" y="207">Landing page</text>
+
+  <polygon class="node" points="405,135 485,190 405,245 325,190"/>
+  <text class="head" x="370" y="186">Account?</text>
+  <text class="body" x="370" y="207">New or existing</text>
+
+  <rect class="node" x="590" y="100" width="215" height="80" rx="14"/>
+  <text class="head" x="615" y="135">Register</text>
+  <text class="body" x="615" y="158">Create workspace owner</text>
+
+  <rect class="node" x="590" y="210" width="215" height="80" rx="14"/>
+  <text class="head" x="615" y="245">Sign in</text>
+  <text class="body" x="615" y="268">Restore refresh session</text>
+
+  <rect class="node main" x="900" y="145" width="220" height="100" rx="14"/>
+  <text class="head" x="927" y="185">Business workspace</text>
+  <text class="body" x="927" y="210">Authenticated tenant context</text>
+
+  <rect class="node feature" x="70" y="420" width="270" height="100" rx="14"/>
+  <text class="head" x="97" y="459">Configure</text>
+  <text class="body" x="97" y="484">Profile, hours, receptionist preferences</text>
+
+  <rect class="node feature" x="390" y="420" width="290" height="100" rx="14"/>
+  <text class="head" x="417" y="459">Manage business records</text>
+  <text class="body" x="417" y="484">Customers, appointments, saved FAQs</text>
+
+  <rect class="node feature" x="730" y="420" width="280" height="100" rx="14"/>
+  <text class="head" x="757" y="459">Text mock receptionist</text>
+  <text class="body" x="757" y="484">Typed messages; no audio processing</text>
+
+  <rect class="node feature" x="1040" y="420" width="140" height="100" rx="14"/>
+  <text class="head" x="1060" y="459">History</text>
+  <text class="body" x="1060" y="484">Persisted sessions</text>
+
+  <text class="sub" x="48" y="580">Billing, live calls, audio handling, analytics, and staff transfer are not active features.</text>
+</svg>

@@ -13,6 +13,7 @@ import {
   Phone,
   Settings,
   UsersRound,
+  UserRoundCheck,
   X,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -28,6 +29,7 @@ const navigation = [
   { label: 'Customers', path: '/app/customers', icon: UsersRound },
   { label: 'Appointments', path: '/app/appointments', icon: CalendarDays },
   { label: 'Knowledge base', path: '/app/knowledge', icon: BookOpenText },
+  { label: 'Handoffs', path: '/app/handoffs', icon: UserRoundCheck },
   { label: 'Analytics', path: '/app/analytics', icon: BarChart3 },
 ]
 
